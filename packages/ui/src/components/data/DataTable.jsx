@@ -10,6 +10,7 @@ export function DataTable({ columns = [], rows = [], dense = false, onRowClick, 
   const h = dense ? "var(--row-height-dense)" : "var(--row-height)";
   const grid = columns.map((c) => c.width || "1fr").join(" ");
   return (
+    <div style={{ minWidth: 0 }}>
     <div className="falorb-scroll-x">
     <div style={{ display: "grid", ...style }}>
       <div
@@ -36,7 +37,6 @@ export function DataTable({ columns = [], rows = [], dense = false, onRowClick, 
           </span>
         ))}
       </div>
-      {rows.length === 0 && emptyState}
       {rows.map((r, i) => {
         const on = selectedId !== undefined && r.id === selectedId;
         return (
@@ -75,6 +75,8 @@ export function DataTable({ columns = [], rows = [], dense = false, onRowClick, 
         );
       })}
     </div>
+    </div>
+    {rows.length === 0 && emptyState}
     </div>
   );
 }

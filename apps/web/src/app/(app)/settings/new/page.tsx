@@ -13,7 +13,7 @@ export default async function NewProjectPage() {
     <>
       <PageHeader title="Add property" />
       <PageBody>
-        <div style={{ maxWidth: 560 }}>
+        <div style={{ width: "100%", maxWidth: 560, marginInline: "auto" }}>
           <NewProjectForm />
         </div>
       </PageBody>

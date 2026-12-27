@@ -56,7 +56,7 @@ export default async function InstanceSettingsPage() {
         title="Settings"
         meta={session.workspace.organizationName}
         actions={
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
             <Link href="/settings/team" style={{ textDecoration: "none" }}>
               <Button size="sm" iconLeft={<Icon name="users" size={13} />}>
                 Team

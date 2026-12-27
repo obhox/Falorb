@@ -52,7 +52,7 @@ export function FilterBar() {
         flexWrap: "wrap",
         alignItems: "center",
         gap: 8,
-        padding: "10px var(--pad-panel) 0",
+        padding: "10px var(--page-inline) 0",
       }}
     >
       {active.map((filter, index) => (

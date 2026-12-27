@@ -55,19 +55,22 @@ export function RangePicker() {
     current === "custom" ? "" : RANGE_PRESETS.find((preset) => preset.key === current)!.label;
 
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-      <SegmentedControl
-        size="sm"
-        options={labels}
-        value={currentLabel}
-        onChange={(label: string) => {
-          const preset = RANGE_PRESETS.find((p) => p.label === label);
-          if (!preset) return;
-          setEditing(false);
-          const href = rangeHref(pathname, params, preset.key as RangePresetKey);
-          startTransition(() => router.push(href, { scroll: false }));
-        }}
-      />
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, minWidth: 0 }}>
+      {/* The five presets are wider than a narrow phone. */}
+      <div style={{ maxWidth: "100%", overflowX: "auto" }}>
+        <SegmentedControl
+          size="sm"
+          options={labels}
+          value={currentLabel}
+          onChange={(label: string) => {
+            const preset = RANGE_PRESETS.find((p) => p.label === label);
+            if (!preset) return;
+            setEditing(false);
+            const href = rangeHref(pathname, params, preset.key as RangePresetKey);
+            startTransition(() => router.push(href, { scroll: false }));
+          }}
+        />
+      </div>
 
       {editing ? (
         <form

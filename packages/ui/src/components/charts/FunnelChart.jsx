@@ -9,7 +9,9 @@ export function FunnelChart({ steps = [], height, style }) {
     <div style={{ display: "grid", gap: 6, flex: 1, minWidth: 0, alignContent: "start", minHeight: height, ...style }}>
       {steps.map((s, i) => {
         const pct = (s.value / first) * 100;
-        const drop = i ? ((steps[i - 1].value - s.value) / steps[i - 1].value) * 100 : 0;
+        // Nothing to lose from a step nobody reached, so it gets no drop-off figure.
+        const before = i ? steps[i - 1].value : 0;
+        const drop = before ? ((before - s.value) / before) * 100 : null;
         return (
           <div key={s.label} style={{ display: "grid", gap: 4 }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
@@ -22,7 +24,7 @@ export function FunnelChart({ steps = [], height, style }) {
               >
                 {s.label}
               </span>
-              {i > 0 && (
+              {drop !== null && (
                 <span style={{ fontFamily: "var(--font-mono)", fontSize: "var(--size-micro)", color: "var(--signal-down)" }}>
                   −{drop.toFixed(1)}%
                 </span>

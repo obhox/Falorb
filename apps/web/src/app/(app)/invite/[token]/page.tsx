@@ -83,7 +83,7 @@ export default async function InvitePage({
     <>
       <PageHeader title="Invitation" meta={invitation.organizationName} />
       <PageBody>
-        <Card tone="panel" style={{ maxWidth: 560 }}>
+        <Card tone="panel" style={{ width: "100%", maxWidth: 560, marginInline: "auto" }}>
           {alreadyMember ? (
             <Empty
               icon="check"

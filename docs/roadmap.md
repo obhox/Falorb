@@ -49,7 +49,7 @@ privacy controls and an MCP server. Few competitors have all of these.
 ## Shipped since this was written
 
 Dashboard filters, custom dates and comparison, CSV export, the stats API,
-campaign, revenue, speed and error screens, click heatmaps and opt-in session replay.
+campaign, revenue, speed and error screens, click heatmaps and session replay.
 
 The tracker is near its 3 KB size budget, so new browser features load as
 separate files.

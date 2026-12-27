@@ -117,7 +117,7 @@ for (const [route, script] of [
 }
 
 /**
- * The recorders a property has switched on, asked for by the tracker itself.
+ * The recorders a property has not switched off, asked for by the tracker itself.
  *
  * No `.js` in the address and a short cache, so that turning replay off takes
  * effect within minutes: a CDN caches by extension and may lengthen the time.
@@ -127,7 +127,7 @@ app.get("/x", async (c) => {
   const project = key ? await projects.get(key) : null;
   if (key && !project) projects.markMissing(key);
   const script = extrasScript(
-    project && !project.archived ? project.settings : null,
+    project && !project.archived ? project : null,
     heatmapScript,
     replayScript,
   );

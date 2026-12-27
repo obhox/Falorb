@@ -68,8 +68,8 @@ export default async function ProjectSettingsPage({
         <div style={{ display: "grid", gap: "var(--space-7)" }}>
           <CopyField value={snippet} />
           <p style={{ fontSize: "var(--size-micro)", color: "var(--text-muted)", maxWidth: "66ch" }}>
-            This is the only tag a site needs. Heatmaps and session replay come through it too:
-            switch them on under “Heatmaps and replay” below.
+            This is the only tag a site needs. Heatmaps and session replay come through it too,
+            and are on unless you switch them off under “Heatmaps and replay” below.
           </p>
           <CopyField label="Public key" value={project.publicKey} />
           <p style={{ fontSize: "var(--size-micro)", color: "var(--text-muted)", maxWidth: "66ch" }}>
@@ -109,8 +109,8 @@ export default async function ProjectSettingsPage({
           cookieless: project.cookieless === 1,
           retentionDays: project.retentionDays,
           serverSide: (project.settings as { serverSide?: unknown })?.serverSide === true,
-          heatmaps: (project.settings as { heatmaps?: unknown })?.heatmaps === true,
-          replay: (project.settings as { replay?: unknown })?.replay === true,
+          heatmaps: (project.settings as { heatmaps?: unknown })?.heatmaps !== false,
+          replay: (project.settings as { replay?: unknown })?.replay !== false,
           replayPercent: Math.round(
             ((project.settings as { replaySample?: number })?.replaySample ?? 1) * 100,
           ),

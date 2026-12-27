@@ -1,5 +1,6 @@
 import type { Interval, TrendPoint } from "@falorb/queries";
 import { parseClickHouseDate } from "./format";
+import { toWallTime } from "./time";
 
 /**
  * Turning trend rows into chart-ready arrays.
@@ -30,10 +31,13 @@ export interface BucketGrid {
 export function bucketGrid(
   range: { from: number; to: number },
   interval: Interval,
+  timeZone = "UTC",
 ): BucketGrid {
+  // Keys are wall-clock time written as UTC, which is how ClickHouse renders a
+  // bucket cut in the property's zone.
   const keys: number[] = [];
-  let cursor = floorTo(range.from, interval);
-  const end = range.to;
+  let cursor = floorTo(toWallTime(range.from, timeZone), interval);
+  const end = toWallTime(range.to, timeZone);
 
   // Bounded so a bad range cannot spin: a year of hours is 8,760 buckets, and
   // anything past that is a caller error rather than a chart.

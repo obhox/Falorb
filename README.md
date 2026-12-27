@@ -23,6 +23,8 @@ whole backend; see [FEATURES.md](FEATURES.md) for the gaps.
 - **Referral links** — shareable links, attributed from click through to eventual signup, optionally on your own domain via CNAME.
 - **Growth signals** — page-performance and interest-graph insights per property, plus on-demand AI recommendations for content, product gaps, channels, and who to contact.
 - **Bring your own AI** — connect your own OpenRouter (openrouter.ai), Ramp Router (router.com) or Google Gemini account in Settings → Integrations and pick the model every AI feature runs on: your key, your billing, your model. Falls back to the deployment's `OPENROUTER_API_KEY` if you connect none.
+- **Reports** — click-to-filter, custom date ranges with comparison, campaigns, revenue, Web Vitals, errors, click heatmaps and opt-in session replay, each day cut in the property's time zone.
+- **Export and API** — CSV download and a read-only stats API authenticated by API key.
 - **Privacy-first** — no raw IP stored anywhere, GDPR export/erasure, per-project retention.
 - **AI-native** — an MCP server (100 tools, read **and** write over nearly everything, including the task board and AI-employee roster, and integration credentials themselves for the local operator) so an assistant can query and run the platform directly, and a dashboard panel tracking what AI crawlers read on your sites.
 - **AI employees** — agents with names, job titles, briefs and shifts, working the same task board your team does. They read the analytics and hand anything they cannot do to a person with the reason attached. Permissions reuse the same four roles humans have; anything reaching a customer waits for a human to approve it. See [FEATURES.md §19](FEATURES.md#19-ai-employees--agents-that-work-alongside-people).

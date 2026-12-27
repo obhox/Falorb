@@ -1,3 +1,4 @@
+import { safeTimeZone } from "@falorb/queries";
 import type { ClickHouseClient } from "@clickhouse/client";
 import { and, eq, isNull } from "drizzle-orm";
 import {
@@ -250,6 +251,14 @@ export function resolveProjects(scope: Scope, project: string | undefined): numb
     throw new ScopeError(`Unknown project "${project}". Available: ${available || "none"}.`);
   }
   return [match.id];
+}
+
+/** The zone the given projects agree on; UTC if they do not. */
+export function zoneOf(scope: Scope, projectIds: Array<number | undefined>): string {
+  const zones = new Set(
+    scope.projects.filter((p) => projectIds.includes(p.id)).map((p) => safeTimeZone(p.timezone)),
+  );
+  return zones.size === 1 ? [...zones][0]! : "UTC";
 }
 
 export function projectName(scope: Scope, id: number): string {

@@ -6,8 +6,7 @@ import {
   chDateTime,
   runQuery,
   type BuiltQuery,
-  type DateRange,
-} from "./base";
+  type DateRange, zoned } from "./base";
 
 /**
  * The all-projects overview — every property at a glance, in one query rather
@@ -90,11 +89,44 @@ export function buildPortfolioOverview(options: {
   };
 }
 
-export function portfolioOverview(
+export async function portfolioOverview(
   client: ClickHouseClient,
-  options: { projectIds: number[]; range: DateRange },
+  options: { projectIds: number[]; range: DateRange; timezones?: Record<number, string> },
 ): Promise<ProjectOverviewRow[]> {
-  return runQuery<ProjectOverviewRow>(client, buildPortfolioOverview(options));
+  const rows = await perZone(options, (projectIds, timezone) => {
+    const built = buildPortfolioOverview({ ...options, projectIds });
+    if (!zoned(timezone)) return runQuery<ProjectOverviewRow>(client, built);
+    return runQuery<ProjectOverviewRow>(client, {
+      // The rollup is cut in UTC, so rebuild its shape from events.
+      sql: built.sql
+        .replaceAll("uniqCombined64Merge(visitors)", "uniqCombined64(person_id)")
+        .replaceAll("uniqCombined64Merge(sessions)", "uniqCombined64(session_id)")
+        .replaceAll("sum(pageviews)", "countIf(name = '$pageview')")
+        .replaceAll("sum(events)", "count()")
+        .replaceAll("sum(revenue)", "sum(ifNull(toFloat64(revenue), 0))")
+        .replaceAll("FROM daily_stats", `FROM ${localDays}`),
+      params: { ...built.params, tz: timezone },
+    });
+  });
+  return rows.sort((a, b) => Number(b.visitors) - Number(a.visitors));
+}
+
+/** Events with the `date` column the daily rollup has, in the zone `{tz}`. */
+const localDays = `(SELECT *, toDate(timestamp, {tz:String}) AS date FROM ${EVENTS}
+                    WHERE is_bot = 0 AND timestamp >= {prevFrom:Date} - INTERVAL 1 DAY)`;
+
+/** Run once per distinct time zone: ClickHouse needs a constant zone. */
+async function perZone<T>(
+  options: { projectIds: number[]; timezones?: Record<number, string> },
+  run: (projectIds: number[], timezone: string) => Promise<T[]>,
+): Promise<T[]> {
+  const groups = new Map<string, number[]>();
+  for (const id of options.projectIds) {
+    const zone = options.timezones?.[id] ?? "UTC";
+    groups.set(zone, [...(groups.get(zone) ?? []), id]);
+  }
+  const results = await Promise.all([...groups].map(([zone, ids]) => run(ids, zone)));
+  return results.flat();
 }
 
 export interface SparklinePoint {
@@ -143,9 +175,19 @@ export function buildPortfolioSparklines(options: {
 
 export function portfolioSparklines(
   client: ClickHouseClient,
-  options: { projectIds: number[]; range: DateRange },
+  options: { projectIds: number[]; range: DateRange; timezones?: Record<number, string> },
 ): Promise<SparklinePoint[]> {
-  return runQuery<SparklinePoint>(client, buildPortfolioSparklines(options));
+  return perZone(options, (projectIds, timezone) => {
+    const built = buildPortfolioSparklines({ ...options, projectIds });
+    if (!zoned(timezone)) return runQuery<SparklinePoint>(client, built);
+    return runQuery<SparklinePoint>(client, {
+      sql: built.sql
+        .replace("uniqCombined64Merge(visitors)", "uniqCombined64(person_id)")
+        .replace("sum(pageviews)", "countIf(name = '$pageview')")
+        .replace("FROM daily_stats", `FROM ${localDays}`),
+      params: { ...built.params, prevFrom: built.params.from, tz: timezone },
+    });
+  });
 }
 
 export interface CrossProjectPerson {

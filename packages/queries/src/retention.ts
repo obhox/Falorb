@@ -1,5 +1,5 @@
 import type { ClickHouseClient } from "@clickhouse/client";
-import { chDate, chDateEnd, runQuery, type BuiltQuery, type DateRange } from "./base";
+import { EVENTS, chDate, chDateEnd, chDateTime, runQuery, zoned, type BuiltQuery, type DateRange } from "./base";
 
 /**
  * Retention cohorts.
@@ -16,6 +16,8 @@ export interface RetentionOptions {
   projectIds: number[];
   range: DateRange;
   granularity?: RetentionGranularity;
+  /** IANA zone that a "day" is measured in. */
+  timezone?: string;
   /** Number of periods to follow each cohort for. */
   periods?: number;
 }
@@ -44,10 +46,46 @@ function diffUnit(granularity: RetentionGranularity): string {
   return granularity === "week" ? "week" : granularity === "month" ? "month" : "day";
 }
 
+/**
+ * One row per person per active day.
+ *
+ * The `person_daily` rollup is cut at UTC midnight, so it only serves UTC
+ * properties. For any other zone the days are recomputed from events, which
+ * costs more but puts an evening visit on the right date.
+ */
+function activeDays(options: RetentionOptions): { sql: string; params: Record<string, unknown> } {
+  const params: Record<string, unknown> = {
+    projectIds: options.projectIds,
+    from: chDate(options.range.from),
+    to: chDateEnd(options.range.to),
+  };
+  if (!zoned(options.timezone)) {
+    return {
+      sql: `SELECT person_id, date FROM person_daily
+            WHERE has({projectIds:Array(UInt32)}, project_id)
+              AND date >= {from:Date} AND date <= {to:Date}`,
+      params,
+    };
+  }
+  return {
+    sql: `SELECT person_id, toDate(timestamp, {tz:String}) AS date FROM ${EVENTS}
+          WHERE has({projectIds:Array(UInt32)}, project_id)
+            AND timestamp >= {fromTime:DateTime64(3)} AND timestamp < {toTime:DateTime64(3)}
+            AND is_bot = 0`,
+    params: {
+      projectIds: options.projectIds,
+      tz: options.timezone,
+      fromTime: chDateTime(options.range.from),
+      toTime: chDateTime(options.range.to),
+    },
+  };
+}
+
 export function buildRetention(options: RetentionOptions): BuiltQuery {
   const granularity = options.granularity ?? "week";
   const periods = Math.min(Math.max(options.periods ?? 8, 2), 24);
   const bucket = bucketExpr(granularity);
+  const days = activeDays(options);
 
   return {
     sql: `
@@ -55,10 +93,7 @@ export function buildRetention(options: RetentionOptions): BuiltQuery {
           SELECT
               person_id,
               ${bucket} AS period
-          FROM person_daily
-          WHERE has({projectIds:Array(UInt32)}, project_id)
-            AND date >= {from:Date}
-            AND date <= {to:Date}
+          FROM (${days.sql})
           GROUP BY person_id, period
       ),
       first_seen AS (
@@ -76,12 +111,7 @@ export function buildRetention(options: RetentionOptions): BuiltQuery {
       GROUP BY cohort, period_index
       ORDER BY cohort, period_index
     `,
-    params: {
-      projectIds: options.projectIds,
-      from: chDate(options.range.from),
-      to: chDateEnd(options.range.to),
-      periods,
-    },
+    params: { ...days.params, periods },
   };
 }
 
@@ -127,6 +157,7 @@ export async function retention(
  * does not.
  */
 export function buildStickiness(options: RetentionOptions): BuiltQuery {
+  const days = activeDays(options);
   return {
     sql: `
       SELECT
@@ -134,20 +165,13 @@ export function buildStickiness(options: RetentionOptions): BuiltQuery {
           count() AS people
       FROM (
           SELECT person_id, uniqExact(date) AS active_days
-          FROM person_daily
-          WHERE has({projectIds:Array(UInt32)}, project_id)
-            AND date >= {from:Date}
-            AND date <= {to:Date}
+          FROM (${days.sql})
           GROUP BY person_id
       )
       GROUP BY active_days
       ORDER BY active_days
     `,
-    params: {
-      projectIds: options.projectIds,
-      from: chDate(options.range.from),
-      to: chDateEnd(options.range.to),
-    },
+    params: days.params,
   };
 }
 

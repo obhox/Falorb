@@ -129,6 +129,8 @@ export interface CompiledFilter {
 interface Builder {
   params: Record<string, unknown>;
   next: number;
+  /** Rewrites a resolved column, e.g. into "its value at session start". */
+  wrap?: (expr: string) => string;
 }
 
 /**
@@ -146,6 +148,35 @@ export function compileFilter(filter: Filter, paramPrefix = "f"): CompiledFilter
 export function compileFilters(filters: Filter[], paramPrefix = "f"): CompiledFilter {
   if (!filters.length) return { sql: "1", params: {} };
   return compileFilter({ and: filters }, paramPrefix);
+}
+
+/**
+ * Dimensions that describe how a session began rather than what happened in it.
+ *
+ * These are written onto every event by the ingest classifier, from that
+ * event's own referrer, so the second pageview of a visit carries
+ * `channel = 'internal'`. Anything asking "where did this person come from"
+ * has to read the session's first event instead.
+ */
+export const ACQUISITION_FIELDS: ReadonlySet<string> = new Set([
+  "channel",
+  "source",
+  "referrer",
+  "referrer_host",
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+  "utm_term",
+  "utm_content",
+]);
+
+/** A condition on a session's first event, for use in a HAVING clause. */
+export function compileSessionCondition(condition: Condition, paramPrefix: string): CompiledFilter {
+  if (!ACQUISITION_FIELDS.has(condition.field)) {
+    throw new FilterError(`"${condition.field}" is not an acquisition field`);
+  }
+  const b: Builder = { params: {}, next: 0, wrap: (expr) => `argMin(${expr}, timestamp)` };
+  return { sql: walk(condition, b, paramPrefix), params: b.params };
 }
 
 function walk(filter: Filter, b: Builder, prefix: string): string {
@@ -170,7 +201,9 @@ function bind(b: Builder, prefix: string, type: string, value: unknown): string 
 }
 
 function condition(c: Condition, b: Builder, prefix: string): string {
-  const { expr, type } = resolveField(c.field, b, prefix);
+  const resolved = resolveField(c.field, b, prefix);
+  const { type } = resolved;
+  const expr = b.wrap ? b.wrap(resolved.expr) : resolved.expr;
 
   switch (c.op) {
     case "is_set":

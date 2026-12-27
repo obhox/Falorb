@@ -9,7 +9,8 @@ import { Table } from "@/components/Table";
 import { RisingThinPanel } from "./RisingThinPanel";
 import { DraftsCard } from "./DraftsCard";
 import { delta, num, pct, signedPct } from "@/lib/format";
-import { one, resolveRange, type SearchParams } from "@/lib/range";
+import type { SearchParams } from "@/lib/range";
+import { dashboardScope } from "@/server/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -36,21 +37,17 @@ export default async function ContentPage({
   searchParams: Promise<SearchParams>;
 }) {
   const { project } = await requireProject((await params).project);
-  const search = await searchParams;
-  const resolved = resolveRange({
-    range: one(search, "range"),
-    from: one(search, "from"),
-    to: one(search, "to"),
-  });
-
-  const scope = { projectIds: [project.id], range: resolved.range };
+  const { resolved, scope, previousScope, filterHref } = dashboardScope(
+    project,
+    await searchParams,
+  );
 
   const [pages, entries, exits, interests, interestsPrevious, drafts] = await Promise.all([
     breakdown({ ...scope, field: "path", limit: 15 }),
     entryPages({ ...scope, limit: 10 }),
     exitPages({ ...scope, limit: 10, minPageviews: 10 }),
     contentInterests({ ...scope, limit: 15 }),
-    contentInterests({ projectIds: [project.id], range: resolved.previous, limit: 15 }),
+    contentInterests({ ...previousScope, limit: 15 }),
     listContentDrafts(project.slug),
   ]);
 
@@ -105,7 +102,7 @@ export default async function ContentPage({
           value: num(row.visitors),
           count: row.visitors,
           meta: `${num(row.pageviews)} views`,
-          href: `/p/${project.slug}/paths?path=${encodeURIComponent(row.value)}`,
+          href: filterHref("path", row.value),
         }))}
       />
 

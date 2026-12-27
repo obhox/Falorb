@@ -1,9 +1,15 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { SegmentedControl } from "@falorb/ui";
-import { RANGE_PRESETS, rangeHref, resolveRange, type RangePresetKey } from "@/lib/range";
+import {
+  COMPARE_MODES,
+  RANGE_PRESETS,
+  rangeHref,
+  resolveRange,
+  type RangePresetKey,
+} from "@/lib/range";
 
 /**
  * The date range control.
@@ -26,27 +32,90 @@ export function RangePicker() {
 
   // Only the preset key matters here; the resolved window is recomputed
   // server-side, so no clock is read during render.
-  const current = resolveRange({
+  const resolved = resolveRange({
     range: params.get("range") ?? undefined,
     from: params.get("from") ?? undefined,
     to: params.get("to") ?? undefined,
-  }).key;
+    compare: params.get("compare") ?? undefined,
+  });
+  const current = resolved.key;
+  const [from, setFrom] = useState(params.get("from") ?? "");
+  const [to, setTo] = useState(params.get("to") ?? "");
+  const [editing, setEditing] = useState(false);
+
+  const push = (change: (next: URLSearchParams) => void) => {
+    const next = new URLSearchParams(params.toString());
+    change(next);
+    startTransition(() => router.push(`${pathname}?${next.toString()}`, { scroll: false }));
+  };
 
   const labels = RANGE_PRESETS.map((preset) => preset.label);
+  // No preset is highlighted while a custom window is in force.
   const currentLabel =
-    RANGE_PRESETS.find((preset) => preset.key === current)?.label ?? RANGE_PRESETS[2]!.label;
+    current === "custom" ? "" : RANGE_PRESETS.find((preset) => preset.key === current)!.label;
 
   return (
-    <SegmentedControl
-      size="sm"
-      options={labels}
-      value={currentLabel}
-      onChange={(label: string) => {
-        const preset = RANGE_PRESETS.find((p) => p.label === label);
-        if (!preset) return;
-        const href = rangeHref(pathname, params, preset.key as RangePresetKey);
-        startTransition(() => router.push(href, { scroll: false }));
-      }}
-    />
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+      <SegmentedControl
+        size="sm"
+        options={labels}
+        value={currentLabel}
+        onChange={(label: string) => {
+          const preset = RANGE_PRESETS.find((p) => p.label === label);
+          if (!preset) return;
+          setEditing(false);
+          const href = rangeHref(pathname, params, preset.key as RangePresetKey);
+          startTransition(() => router.push(href, { scroll: false }));
+        }}
+      />
+
+      {editing ? (
+        <form
+          style={{ display: "flex", alignItems: "center", gap: 6 }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            setEditing(false);
+            push((next) => {
+              next.delete("range");
+              next.set("from", from);
+              next.set("to", to);
+            });
+          }}
+        >
+          <input type="date" aria-label="From date" required value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} style={field} />
+          <input type="date" aria-label="To date" required value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} style={field} />
+          <button type="submit" style={field}>
+            Apply
+          </button>
+        </form>
+      ) : (
+        <button type="button" style={field} onClick={() => setEditing(true)}>
+          {current === "custom" ? resolved.label : "Custom"}
+        </button>
+      )}
+
+      <select
+        aria-label="Compare with"
+        value={resolved.compare}
+        onChange={(e) => push((next) => next.set("compare", e.target.value))}
+        style={field}
+      >
+        {COMPARE_MODES.map((mode) => (
+          <option key={mode.key} value={mode.key}>
+            {mode.label}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }
+
+const field: React.CSSProperties = {
+  padding: "4px 8px",
+  border: "1px solid var(--border-subtle)",
+  borderRadius: 6,
+  background: "transparent",
+  color: "var(--text-body)",
+  fontSize: "var(--size-body-sm)",
+  cursor: "pointer",
+};

@@ -81,3 +81,22 @@ export function toEventRow(e: FalorbEvent): EventRow {
     tracker_version: e.trackerVersion,
   };
 }
+
+/** A `$click` event as a row of the heatmap table. */
+export function toClickRow(e: FalorbEvent): EventRow {
+  const whole = (value: unknown, max: number) =>
+    Math.min(Math.max(Math.round(Number(value) || 0), 0), max);
+  return {
+    project_id: e.projectId,
+    timestamp: formatDateTime64(e.timestamp),
+    distinct_id: e.distinctId,
+    person_id: e.personId,
+    session_id: e.sessionId,
+    host: e.host,
+    path: e.path,
+    device_type: e.deviceType,
+    x: whole(e.propsNum["x"], 1000),
+    y: whole(e.propsNum["y"], 100_000),
+    element: (e.propsStr["element"] ?? "").slice(0, 80),
+  };
+}

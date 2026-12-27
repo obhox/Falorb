@@ -9,7 +9,8 @@ import { Empty } from "@/components/Empty";
 import { listFunnels } from "@/server/funnels";
 import { num, pct } from "@/lib/format";
 import { parseFunnelSpec, serializeSteps } from "@/lib/funnel-spec";
-import { one, resolveRange, type SearchParams } from "@/lib/range";
+import { one, type SearchParams } from "@/lib/range";
+import { dashboardScope } from "@/server/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -30,11 +31,7 @@ export default async function FunnelsPage({
   const { session, project } = await requireProject((await params).project);
   const canManage = can.writeAnalysis(session.workspace.role);
   const search = await searchParams;
-  const resolved = resolveRange({
-    range: one(search, "range"),
-    from: one(search, "from"),
-    to: one(search, "to"),
-  });
+  const { resolved, scope: viewScope } = dashboardScope(project, search);
 
   const saved = await listFunnels(project.id);
 
@@ -59,8 +56,7 @@ export default async function FunnelsPage({
   let error: string | null = null;
   try {
     result = await funnel({
-      projectIds: [project.id],
-      range: resolved.range,
+      ...viewScope,
       steps: spec.steps,
       mode: spec.mode,
       windowHours: spec.windowHours,

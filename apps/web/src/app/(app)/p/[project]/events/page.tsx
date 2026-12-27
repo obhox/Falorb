@@ -8,7 +8,9 @@ import { SessionTable } from "@/components/SessionTable";
 import { Empty } from "@/components/Empty";
 import { bucketGrid, seriesByName } from "@/lib/series";
 import { eventLabel, num } from "@/lib/format";
-import { one, resolveRange, type SearchParams } from "@/lib/range";
+import { one, type SearchParams } from "@/lib/range";
+import { dashboardScope } from "@/server/scope";
+import { toSearchParams } from "@/lib/filters";
 
 export const dynamic = "force-dynamic";
 
@@ -29,24 +31,21 @@ export default async function EventsPage({
 }) {
   const { project } = await requireProject((await params).project);
   const search = await searchParams;
-  const resolved = resolveRange({
-    range: one(search, "range"),
-    from: one(search, "from"),
-    to: one(search, "to"),
-  });
+  const { resolved, timezone, scope: viewScope } = dashboardScope(project, search);
 
   const selected = one(search, "event");
   const scope = {
-    projectIds: [project.id],
-    range: resolved.range,
+    ...viewScope,
     // A selected event narrows every panel on the page, not just the list.
-    ...(selected ? { filters: [{ field: "event", op: "eq" as const, value: selected }] } : {}),
+    filters: [
+      ...(viewScope.filters ?? []),
+      ...(selected ? [{ field: "event", op: "eq" as const, value: selected }] : []),
+    ],
   };
 
   const [names, byName, properties, sessions] = await Promise.all([
     breakdown({
-      projectIds: [project.id],
-      range: resolved.range,
+      ...viewScope,
       field: "event",
       limit: 20,
       orderBy: "events",
@@ -56,7 +55,7 @@ export default async function EventsPage({
     sessionList({ ...scope, limit: 40 }),
   ]);
 
-  const buckets = bucketGrid(resolved.range, resolved.interval);
+  const buckets = bucketGrid(resolved.range, resolved.interval, timezone);
   const series = seriesByName(byName, buckets.keys, resolved.interval).slice(0, 3);
   const now = Date.now();
   const total = names.reduce((sum, row) => sum + row.events, 0);
@@ -148,13 +147,10 @@ export default async function EventsPage({
   );
 }
 
-/** Preserve the range while toggling the selected event. */
+/** Preserve the range and filters while toggling the selected event. */
 function buildHref(search: SearchParams, event: string | undefined): string {
-  const next = new URLSearchParams();
-  for (const key of ["range", "from", "to"]) {
-    const value = one(search, key);
-    if (value) next.set(key, value);
-  }
+  const next = toSearchParams(search);
+  next.delete("event");
   if (event) next.set("event", event);
   const query = next.toString();
   return query ? `?${query}` : "?";

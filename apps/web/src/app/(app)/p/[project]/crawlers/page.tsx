@@ -18,7 +18,8 @@ import {
   type AgentKind,
 } from "@/lib/crawlers";
 import { delta, num, pct } from "@/lib/format";
-import { one, resolveRange, type SearchParams } from "@/lib/range";
+import type { SearchParams } from "@/lib/range";
+import { dashboardScope } from "@/server/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -45,26 +46,20 @@ export default async function CrawlersPage({
   searchParams: Promise<SearchParams>;
 }) {
   const { project } = await requireProject((await params).project);
-  const search = await searchParams;
-  const resolved = resolveRange({
-    range: one(search, "range"),
-    from: one(search, "from"),
-    to: one(search, "to"),
-  });
+  const { resolved, timezone, scope, previousScope } = dashboardScope(project, await searchParams);
 
   const agentScope = {
-    projectIds: [project.id],
-    range: resolved.range,
+    ...scope,
     includeBots: true,
     // Anything with a name is an agent; humans carry an empty bot_name.
-    filters: [{ field: "bot_name", op: "is_set" as const }],
+    filters: [...(scope.filters ?? []), { field: "bot_name", op: "is_set" as const }],
   };
 
   const [agents, previousAgents, agentTrend, pages, referrerSources, humans] = await Promise.all([
     breakdown({ ...agentScope, field: "bot_name", limit: 50, orderBy: "events" }),
     breakdown({
       ...agentScope,
-      range: resolved.previous,
+      range: previousScope.range,
       field: "bot_name",
       limit: 50,
       orderBy: "events",
@@ -78,8 +73,8 @@ export default async function CrawlersPage({
     }),
     breakdown({ ...agentScope, field: "path", limit: 12, orderBy: "events" }),
     // Referrals are human traffic, so this one deliberately excludes bots.
-    breakdown({ projectIds: [project.id], range: resolved.range, field: "source", limit: 60 }),
-    totals({ projectIds: [project.id], range: resolved.range }),
+    breakdown({ ...scope, field: "source", limit: 60 }),
+    totals(scope),
   ]);
 
   const named = agents.filter((row) => row.value);
@@ -103,7 +98,7 @@ export default async function CrawlersPage({
     byKind.set(kind, (byKind.get(kind) ?? 0) + row.events);
   }
 
-  const buckets = bucketGrid(resolved.range, resolved.interval);
+  const buckets = bucketGrid(resolved.range, resolved.interval, timezone);
   const topAgentSeries = seriesByName(agentTrend, buckets.keys, resolved.interval).slice(0, 3);
 
   if (named.length === 0 && aiReferrals.length === 0) {

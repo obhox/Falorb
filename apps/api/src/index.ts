@@ -1,11 +1,13 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { isTimeZone } from "@falorb/queries";
 import {
   AUDIT_ACTIONS,
   audit,
   capForRole,
+  createClickHouse,
   createDatabase,
   generateApiKey,
   schema,
@@ -26,6 +28,7 @@ import {
 } from "./guards";
 import { teamRoutes } from "./routes/team";
 import { peopleRoutes } from "./routes/people";
+import { statsRoutes } from "./routes/stats";
 import { integrationsRoutes } from "./routes/integrations";
 import { createProject, ensureWorkspace, normalizeDomain, type Workspace } from "./onboarding";
 
@@ -44,6 +47,7 @@ import { createProject, ensureWorkspace, normalizeDomain, type Workspace } from 
  */
 
 const db: Database = createDatabase();
+let replayStore: ReturnType<typeof createClickHouse> | undefined;
 const port = Number(process.env.PORT ?? 3003);
 const mailer = new Mailer();
 
@@ -111,6 +115,7 @@ app.use("/api/*", async (c, next) => {
            * that rather than inspecting the role.
            */
           role: key.role,
+          projectId: key.projectId,
         });
         c.set("scopes", key.scopes.length ? key.scopes : ["read"]);
       }
@@ -164,7 +169,7 @@ const createProjectSchema = z.object({
   name: z.string().min(1).max(120),
   slug: z.string().max(60).optional(),
   domains: z.array(z.string().max(253)).max(20).optional(),
-  timezone: z.string().max(64).optional(),
+  timezone: z.string().max(64).refine(isTimeZone, "Not a time zone").optional(),
   identity_scope: z.enum(["project", "org"]).optional(),
 });
 
@@ -221,11 +226,12 @@ app.get("/api/projects", async (c) => {
 const patchProjectSchema = z.object({
   name: z.string().min(1).max(120).optional(),
   domains: z.array(z.string().max(253)).max(20).optional(),
-  timezone: z.string().max(64).optional(),
+  timezone: z.string().max(64).refine(isTimeZone, "Not a time zone").optional(),
   identity_scope: z.enum(["project", "org"]).optional(),
   consent_mode: z.enum(["off", "opt_in", "opt_out"]).optional(),
   cookieless: z.boolean().optional(),
   retention_days: z.number().int().min(1).max(3650).optional(),
+  server_side: z.boolean().optional(),
 });
 
 app.patch("/api/projects/:slug", async (c) => {
@@ -246,6 +252,11 @@ app.patch("/api/projects/:slug", async (c) => {
   if (parsed.data.consent_mode) updates.consentMode = parsed.data.consent_mode;
   if (parsed.data.cookieless !== undefined) updates.cookieless = parsed.data.cookieless ? 1 : 0;
   if (parsed.data.retention_days) updates.retentionDays = parsed.data.retention_days;
+  if (parsed.data.server_side !== undefined) {
+    updates.settings = sql`${schema.projects.settings} || ${JSON.stringify({
+      serverSide: parsed.data.server_side,
+    })}::jsonb`;
+  }
 
   const [updated] = await db
     .update(schema.projects)
@@ -492,7 +503,20 @@ app.get("/api/projects/:publicKey/disclosure", async (c) => {
     );
   }
 
+  // Replay is switched on by the site's own markup, so having recordings is how
+  // we know. If ClickHouse cannot be asked, the rest of the text still serves.
+  replayStore ??= createClickHouse();
+  const sessionReplay = await replayStore
+    .query({
+      query: "SELECT 1 FROM replay_chunks WHERE project_id = {id:UInt32} LIMIT 1",
+      query_params: { id: project.id },
+      format: "JSONEachRow",
+    })
+    .then(async (result) => (await result.json()).length > 0)
+    .catch(() => false);
+
   const markdown = generateDisclosure({
+    sessionReplay,
     projectName: project.name,
     domains: project.domains,
     consentMode: project.consentMode,
@@ -511,6 +535,7 @@ app.get("/api/projects/:publicKey/disclosure", async (c) => {
 // resolved workspace and scopes.
 app.route("/api/team", teamRoutes(db, mailer));
 app.route("/api/people", peopleRoutes(db));
+app.route("/api/stats", statsRoutes(db));
 app.route("/api/integrations", integrationsRoutes(db));
 
 app.onError((error, c) => {

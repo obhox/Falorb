@@ -16,7 +16,7 @@ import {
   type Filter,
 } from "@falorb/queries";
 import type { McpContext } from "../context";
-import { projectName, resolveProjects } from "../context";
+import { projectName, resolveProjects, zoneOf } from "../context";
 import { delta, duration, failure, money, num, pct, table, text } from "../format";
 
 /** Shared filter argument. Kept loose here; the query layer validates strictly. */
@@ -93,7 +93,8 @@ export function registerAnalyticsTools(server: McpServer, ctx: () => McpContext)
       const { clickhouse, scope } = ctx();
       try {
         const projectIds = resolveProjects(scope, project);
-        const parsed = parseRange(range);
+        const timezone = zoneOf(scope, projectIds);
+        const parsed = parseRange(range, Date.now(), timezone);
         const row = await totals(clickhouse, {
           projectIds,
           range: parsed,
@@ -150,8 +151,9 @@ export function registerAnalyticsTools(server: McpServer, ctx: () => McpContext)
       const { clickhouse, scope } = ctx();
       try {
         const projectIds = resolveProjects(scope, project);
-        const parsed = parseRange(range);
-        const points = await trend(clickhouse, {
+        const timezone = zoneOf(scope, projectIds);
+        const parsed = parseRange(range, Date.now(), timezone);
+        const points = await trend(clickhouse, { timezone,
           projectIds,
           range: parsed,
           metric,
@@ -224,7 +226,8 @@ export function registerAnalyticsTools(server: McpServer, ctx: () => McpContext)
       const { clickhouse, scope } = ctx();
       try {
         const projectIds = resolveProjects(scope, project);
-        const parsed = parseRange(range);
+        const timezone = zoneOf(scope, projectIds);
+        const parsed = parseRange(range, Date.now(), timezone);
         const rows = await breakdown(clickhouse, {
           projectIds,
           range: parsed,
@@ -267,8 +270,9 @@ export function registerAnalyticsTools(server: McpServer, ctx: () => McpContext)
       const { clickhouse, scope } = ctx();
       try {
         const projectIds = resolveProjects(scope, project);
-        const parsed = parseRange(range);
-        const rows = await retention(clickhouse, {
+        const timezone = zoneOf(scope, projectIds);
+        const parsed = parseRange(range, Date.now(), timezone);
+        const rows = await retention(clickhouse, { timezone,
           projectIds,
           range: parsed,
           granularity,
@@ -315,8 +319,9 @@ export function registerAnalyticsTools(server: McpServer, ctx: () => McpContext)
       const { clickhouse, scope } = ctx();
       try {
         const projectIds = resolveProjects(scope, project);
-        const parsed = parseRange(range);
-        const rows = await stickiness(clickhouse, { projectIds, range: parsed });
+        const timezone = zoneOf(scope, projectIds);
+        const parsed = parseRange(range, Date.now(), timezone);
+        const rows = await stickiness(clickhouse, { timezone, projectIds, range: parsed });
         const total = rows.reduce((a, r) => a + Number(r.people), 0);
 
         return text(
@@ -361,7 +366,8 @@ export function registerAnalyticsTools(server: McpServer, ctx: () => McpContext)
       const { clickhouse, scope } = ctx();
       try {
         const projectIds = resolveProjects(scope, project);
-        const parsed = parseRange(range);
+        const timezone = zoneOf(scope, projectIds);
+        const parsed = parseRange(range, Date.now(), timezone);
         const opts = { projectIds, range: parsed, limit };
 
         const [exits, entries, pain] = await Promise.all([
@@ -423,7 +429,8 @@ export function registerAnalyticsTools(server: McpServer, ctx: () => McpContext)
       const { clickhouse, scope } = ctx();
       try {
         const projectIds = resolveProjects(scope, project);
-        const parsed = parseRange(range);
+        const timezone = zoneOf(scope, projectIds);
+        const parsed = parseRange(range, Date.now(), timezone);
         const rows = await pathTransitions(clickhouse, {
           projectIds,
           range: parsed,

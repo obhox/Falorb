@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { db, schema } from "@falorb/db";
-import type { DateRange, GoalDefinition, GoalResult } from "@falorb/queries";
+import type { GoalDefinition, GoalResult, QueryScope } from "@falorb/queries";
 import { goalConversions } from "./analytics";
 
 /**
@@ -50,16 +50,14 @@ export interface EvaluatedGoal extends GoalResult {
 }
 
 export async function evaluateGoals(
-  projectId: number,
-  range: DateRange,
+  scope: QueryScope,
   goals: GoalRow[],
 ): Promise<EvaluatedGoal[]> {
   const active = goals.filter((goal) => goal.active);
   if (active.length === 0) return [];
 
   const results = await goalConversions({
-    projectIds: [projectId],
-    range,
+    ...scope,
     goals: active.map(toDefinition),
   });
 

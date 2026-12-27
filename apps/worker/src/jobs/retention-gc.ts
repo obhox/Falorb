@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, notExists, sql } from "drizzle-orm";
+import { and, eq, inArray, lt } from "drizzle-orm";
 import { chDate, schema, type WorkerContext } from "../context";
 
 /**
@@ -27,6 +27,14 @@ export async function enforceRetention(context: WorkerContext): Promise<void> {
       // retention is shorter than that global TTL.
       await context.clickhouse.command({
         query: `DELETE FROM events WHERE project_id = {projectId:UInt32} AND toDate(timestamp) < {cutoff:Date}`,
+        query_params: { projectId, cutoff },
+      });
+      await context.clickhouse.command({
+        query: `DELETE FROM clicks WHERE project_id = {projectId:UInt32} AND toDate(timestamp) < {cutoff:Date}`,
+        query_params: { projectId, cutoff },
+      });
+      await context.clickhouse.command({
+        query: `DELETE FROM replay_chunks WHERE project_id = {projectId:UInt32} AND toDate(timestamp) < {cutoff:Date}`,
         query_params: { projectId, cutoff },
       });
     } catch (error) {
@@ -125,6 +133,24 @@ export async function erasePerson(context: WorkerContext, personId: string): Pro
   });
 
   await context.clickhouse.command({
+    query: `
+      DELETE FROM clicks
+      WHERE person_id = {personId:UUID}
+         OR (length({distinctIds:Array(String)}) > 0 AND has({distinctIds:Array(String)}, distinct_id))
+    `,
+    query_params: { personId, distinctIds },
+  });
+
+  await context.clickhouse.command({
+    query: `
+      DELETE FROM replay_chunks
+      WHERE person_id = {personId:UUID}
+         OR (length({distinctIds:Array(String)}) > 0 AND has({distinctIds:Array(String)}, distinct_id))
+    `,
+    query_params: { personId, distinctIds },
+  });
+
+  await context.clickhouse.command({
     query: `DELETE FROM sessions WHERE person_id = {personId:UUID}`,
     query_params: { personId },
   });
@@ -201,6 +227,31 @@ export async function exportPerson(
 
   const events = await result.json<Record<string, unknown>>();
 
+  const distinctIds = aliases.map((a) => a.distinctId);
+  const clickResult = await context.clickhouse.query({
+    query: `
+      SELECT * FROM clicks
+      WHERE person_id = {personId:UUID} OR has({distinctIds:Array(String)}, distinct_id)
+      ORDER BY timestamp ASC
+      LIMIT 50000
+    `,
+    query_params: { personId, distinctIds },
+    format: "JSONEachRow",
+  });
+  const clicks = await clickResult.json<Record<string, unknown>>();
+
+  const replayResult = await context.clickhouse.query({
+    query: `
+      SELECT * FROM replay_chunks
+      WHERE person_id = {personId:UUID} OR has({distinctIds:Array(String)}, distinct_id)
+      ORDER BY timestamp ASC
+      LIMIT 2000
+    `,
+    query_params: { personId, distinctIds },
+    format: "JSONEachRow",
+  });
+  const recordings = await replayResult.json<Record<string, unknown>>();
+
   const payload = {
     exported_at: new Date().toISOString(),
     request_id: requestId,
@@ -208,6 +259,8 @@ export async function exportPerson(
     device_aliases: aliases,
     event_count: events.length,
     events,
+    clicks,
+    recordings,
     note:
       "This export contains all first-party activity recorded on properties operated by this organization. No data is collected about activity on third-party websites.",
   };

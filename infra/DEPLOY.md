@@ -337,6 +337,24 @@ and the Postgres dump still runs.
 
 ---
 
+## Upgrading: reports, heatmaps and session replay
+
+1. ClickHouse migrations `005` and `006` add the `clicks` and `replay_chunks`
+   tables. Both only add; no existing data changes.
+2. The `api` and `ingest` services now need the ClickHouse settings; the
+   production compose file has them.
+3. If your proxy sets its own cache header on `/t.js`, change it to match
+   `infra/Caddyfile`. Browsers that cached the old script as immutable keep it
+   for up to a year unless the snippet address changes, for example to
+   `/t.js?v=2`.
+4. Sites that send events from a server need **Accept server-side events**
+   turned on under the property's settings.
+
+Session replay is off until a site adds `/s.js` after the tracker. It records
+page text, so tell visitors and mark private parts with `data-falorb-mask` or
+`data-falorb-block`. Images and fonts from the recorded site do not load in
+playback.
+
 ## Notes
 
 **Redeploys are safe.** Migrations are idempotent, and Coolify keeps the

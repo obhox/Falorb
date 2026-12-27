@@ -1,4 +1,5 @@
 import type { DateRange } from "./base";
+import { fromWallTime, toWallTime } from "./time";
 
 /**
  * Flexible date-range parsing for tool arguments.
@@ -32,28 +33,28 @@ export interface ParsedRange extends DateRange {
  *   "24h" | "7d" | "4w" | "3m" | "1y"
  *   "2026-08-01..2026-08-16"   (inclusive start, exclusive end)
  */
-export function parseRange(input: string | undefined, now: number = Date.now()): ParsedRange {
+export function parseRange(
+  input: string | undefined,
+  now: number = Date.now(),
+  timeZone = "UTC",
+): ParsedRange {
   const raw = (input ?? "30d").trim().toLowerCase();
-  const startOfDay = (ts: number) => {
-    const d = new Date(ts);
-    d.setUTCHours(0, 0, 0, 0);
-    return d.getTime();
-  };
+  const wallNow = new Date(toWallTime(now, timeZone));
+  const midnight = (wall: number) => fromWallTime(wall, timeZone);
+  const today = Date.UTC(wallNow.getUTCFullYear(), wallNow.getUTCMonth(), wallNow.getUTCDate());
 
   if (raw === "today") {
-    return { from: startOfDay(now), to: now, label: "today" };
+    return { from: midnight(today), to: now, label: "today" };
   }
   if (raw === "yesterday") {
-    const start = startOfDay(now) - 86_400_000;
-    return { from: start, to: start + 86_400_000, label: "yesterday" };
+    return { from: midnight(today - 86_400_000), to: midnight(today), label: "yesterday" };
   }
   if (raw === "mtd") {
-    const d = new Date(now);
-    const start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+    const start = midnight(Date.UTC(wallNow.getUTCFullYear(), wallNow.getUTCMonth(), 1));
     return { from: start, to: now, label: "month to date" };
   }
   if (raw === "ytd") {
-    const start = Date.UTC(new Date(now).getUTCFullYear(), 0, 1);
+    const start = midnight(Date.UTC(wallNow.getUTCFullYear(), 0, 1));
     return { from: start, to: now, label: "year to date" };
   }
   if (raw === "all") {
@@ -64,8 +65,10 @@ export function parseRange(input: string | undefined, now: number = Date.now()):
 
   const explicit = raw.split("..");
   if (explicit.length === 2) {
-    const from = Date.parse(explicit[0]!);
-    const to = Date.parse(explicit[1]!);
+    const day = (text: string) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(text) ? midnight(Date.parse(text)) : Date.parse(text);
+    const from = day(explicit[0]!);
+    const to = day(explicit[1]!);
     if (!Number.isFinite(from) || !Number.isFinite(to)) {
       throw new RangeError(`could not parse date range "${input}" — use YYYY-MM-DD..YYYY-MM-DD`);
     }

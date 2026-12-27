@@ -1,4 +1,5 @@
 import type { DateRange, Interval } from "@falorb/queries";
+import { fromWallTime, toWallTime } from "./time";
 
 /**
  * The date range every screen is scoped by.
@@ -24,17 +25,29 @@ export type RangePresetKey = (typeof RANGE_PRESETS)[number]["key"];
 
 export const DEFAULT_RANGE: RangePresetKey = "30d";
 
+export const COMPARE_MODES = [
+  { key: "previous", label: "Previous period" },
+  { key: "year", label: "Previous year" },
+  { key: "off", label: "No comparison" },
+] as const;
+
+export type CompareMode = (typeof COMPARE_MODES)[number]["key"];
+
 export interface ResolvedRange {
   key: RangePresetKey | "custom";
   label: string;
   range: DateRange;
-  /** The immediately preceding window of equal length, for deltas. */
+  /** The window deltas are measured against, per `compare`. */
   previous: DateRange;
+  /** "off" means `previous` is computed but must not be shown. */
+  compare: CompareMode;
   /** Bucket width the charts should use unless a screen overrides it. */
   interval: Interval;
 }
 
 const DAY = 86_400_000;
+const MAX_SPAN = 5 * 365 * DAY;
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Parse `?range=30d` or `?from=…&to=…` into a resolved window.
@@ -45,20 +58,30 @@ const DAY = 86_400_000;
  * ranges and, with them, two subtly different totals on the same screen.
  */
 export function resolveRange(
-  params: { range?: string; from?: string; to?: string },
+  params: { range?: string; from?: string; to?: string; compare?: string },
   now: number = Date.now(),
+  /** The property's zone, which bare dates in the URL are read in. */
+  timeZone = "UTC",
 ): ResolvedRange {
-  const from = toEpoch(params.from);
-  const to = toEpoch(params.to);
+  const compare = COMPARE_MODES.find((m) => m.key === params.compare)?.key ?? "previous";
+  // A bare date is a whole day in the property's zone; as the end it means
+  // "through that day", and the range is half-open.
+  const bound = (value: string | undefined, addDays: number) => {
+    const at = toEpoch(value);
+    if (at == null || !DATE_ONLY.test(value!)) return at;
+    return fromWallTime(at + addDays * DAY, timeZone);
+  };
+  const from = bound(params.from, 0);
+  const to = bound(params.to, 1);
 
-  if (from != null && to != null && to > from) {
-    const span = to - from;
+  if (from != null && to != null && to > from && to - from <= MAX_SPAN) {
     return {
       key: "custom",
-      label: "Custom",
+      label: customLabel(from, to, timeZone),
       range: { from, to },
-      previous: { from: from - span, to: from },
-      interval: intervalFor(span),
+      previous: comparisonWindow(from, to, compare),
+      compare,
+      interval: intervalFor(to - from),
     };
   }
 
@@ -67,16 +90,26 @@ export function resolveRange(
     RANGE_PRESETS.find((p) => p.key === DEFAULT_RANGE)!;
 
   const span = preset.days * DAY;
-  const end = now;
-  const start = end - span;
+  const start = now - span;
 
   return {
     key: preset.key,
     label: preset.label,
-    range: { from: start, to: end },
-    previous: { from: start - span, to: start },
+    range: { from: start, to: now },
+    previous: comparisonWindow(start, now, compare),
+    compare,
     interval: intervalFor(span),
   };
+}
+
+function comparisonWindow(from: number, to: number, compare: CompareMode): DateRange {
+  const shift = compare === "year" ? 365 * DAY : to - from;
+  return { from: from - shift, to: to - shift };
+}
+
+function customLabel(from: number, to: number, timeZone: string): string {
+  const day = (ts: number) => new Date(toWallTime(ts, timeZone)).toISOString().slice(0, 10);
+  return `${day(from)} to ${day(to - 1)}`;
 }
 
 /**

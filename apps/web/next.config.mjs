@@ -56,7 +56,7 @@ const nextConfig = {
    * were in fact absent. Headers set here follow the app into any deployment.
    *
    * The Content-Security-Policy is deliberately *not* here: it carries a
-   * per-request nonce and so must be generated in `src/middleware.ts`.
+   * per-request nonce and so must be generated in `src/proxy.ts`.
    */
   async headers() {
     return [

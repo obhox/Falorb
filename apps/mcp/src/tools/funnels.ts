@@ -9,7 +9,7 @@ import {
   type FunnelStep,
 } from "@falorb/queries";
 import type { McpContext } from "../context";
-import { resolveProjects } from "../context";
+import { resolveProjects, zoneOf } from "../context";
 import { ago, failure, num, pct, table, text } from "../format";
 
 const stepSchema = z.object({
@@ -53,7 +53,8 @@ export function registerFunnelTools(server: McpServer, ctx: () => McpContext): v
       const { clickhouse, scope } = ctx();
       try {
         const projectIds = resolveProjects(scope, project);
-        const parsed = parseRange(range);
+        const timezone = zoneOf(scope, projectIds);
+        const parsed = parseRange(range, Date.now(), timezone);
 
         const results = await funnel(clickhouse, {
           projectIds,
@@ -119,7 +120,8 @@ export function registerFunnelTools(server: McpServer, ctx: () => McpContext): v
       const { clickhouse, scope } = ctx();
       try {
         const projectIds = resolveProjects(scope, project);
-        const parsed = parseRange(range);
+        const timezone = zoneOf(scope, projectIds);
+        const parsed = parseRange(range, Date.now(), timezone);
 
         const rows = await funnelDropoffs(clickhouse, {
           projectIds,

@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { isTimeZone } from "@/lib/time";
 import { createProject, db, normalizeDomain, schema } from "@falorb/db";
 import { requireSession } from "@/server/session";
 import { deny } from "./guard";
@@ -53,6 +54,10 @@ export async function updateProjectSettings(
   }
 
   const timezone = String(formData.get("timezone") ?? "UTC").trim() || "UTC";
+  if (!isTimeZone(timezone)) {
+    return { ok: false, message: `"${timezone}" is not a time zone. Try a name like Europe/London.` };
+  }
+  const serverSide = formData.get("server_side") === "on";
   const identityScope = asEnum(formData.get("identity_scope"), ["project", "org"] as const, "org");
   const consentMode = asEnum(
     formData.get("consent_mode"),
@@ -71,6 +76,8 @@ export async function updateProjectSettings(
       consentMode,
       cookieless,
       retentionDays,
+      // Merged, not replaced: masking rules live in the same column.
+      settings: sql`${schema.projects.settings} || ${JSON.stringify({ serverSide })}::jsonb`,
       updatedAt: new Date(),
     })
     .where(

@@ -1,16 +1,18 @@
 import type { ClickHouseClient } from "@clickhouse/client";
 import {
   EVENTS,
+  VISIT_KEY,
   autoInterval,
   clampLimit,
   intervalExpr,
+  localTime,
   runQuery,
   scopeClause,
   type BuiltQuery,
   type Interval,
   type QueryScope,
 } from "./base";
-import { resolveBreakdown } from "./filters";
+import { ACQUISITION_FIELDS, resolveBreakdown } from "./filters";
 
 export type Metric =
   | "visitors"
@@ -66,7 +68,7 @@ function metricExpr(metric: Metric): string {
 export function buildTrend(options: TrendOptions): BuiltQuery {
   const scope = scopeClause(options);
   const interval = options.interval ?? autoInterval(options.range);
-  const bucket = intervalExpr(interval);
+  const bucket = intervalExpr(interval, localTime(options.timezone));
   const limit = clampLimit(options.limit, 10, 50);
 
   const params: Record<string, unknown> = { ...scope.params, limit };
@@ -90,7 +92,7 @@ export function buildTrend(options: TrendOptions): BuiltQuery {
             round(100 * countIf(is_bounce) / nullIf(count(), 0), 2) AS value
         FROM (
             SELECT
-                ${intervalExpr(interval, "min(timestamp)")} AS bucket,
+                ${intervalExpr(interval, localTime(options.timezone, "min(timestamp)"))} AS bucket,
                 session_id,
                 countIf(name = '$pageview') <= 1 AND count() <= 2 AS is_bounce
             FROM ${EVENTS}
@@ -99,6 +101,28 @@ export function buildTrend(options: TrendOptions): BuiltQuery {
         )
         GROUP BY bucket
         ORDER BY bucket
+      `,
+      params,
+    };
+  }
+
+  // Time on page is a property of a visit, and a visit may report it several
+  // times, so collapse to one row per visit before averaging.
+  if (options.metric === "avg_duration") {
+    return {
+      sql: `
+        SELECT toString(bucket) AS bucket, series, avg(ms) / 1000 AS value
+        FROM (
+            SELECT
+                ${intervalExpr(interval, localTime(options.timezone, "min(timestamp)"))} AS bucket,
+                any(${seriesExpr}) AS series,
+                max(duration_ms) AS ms
+            FROM ${EVENTS}
+            WHERE ${scope.sql} AND duration_ms > 0
+            GROUP BY session_id, path, ${VISIT_KEY}
+        )
+        GROUP BY bucket, series
+        ORDER BY bucket, value DESC
       `,
       params,
     };
@@ -164,33 +188,6 @@ export const BREAKDOWN_METRICS = [
 export type BreakdownMetric = (typeof BREAKDOWN_METRICS)[number];
 
 /**
- * Dimensions that describe how a session *began*, not what happened during it.
- *
- * These are written onto every event by the ingest classifier, from that
- * event's own referrer — so the second pageview of a visit carries
- * `channel = 'internal'`, and so does the `$revenue` event at the end of it.
- * That is correct at the event level and wrong at every level a reader cares
- * about: grouping events by `channel` answers "which link produced this
- * pageview", when the question on screen is always "where did this person come
- * from" and "which channel produced this money".
- *
- * Aggregated raw, the result is a "how people arrived" panel whose largest row
- * is `internal`, and a revenue-by-channel panel that files every sale under
- * internal navigation. Both are the same bug wearing different labels.
- */
-const ACQUISITION_FIELDS = new Set([
-  "channel",
-  "source",
-  "referrer",
-  "referrer_host",
-  "utm_source",
-  "utm_medium",
-  "utm_campaign",
-  "utm_term",
-  "utm_content",
-]);
-
-/**
  * Top values for a dimension — the shape behind every "top pages", "top
  * sources", "top countries" panel.
  *
@@ -237,6 +234,10 @@ export function buildBreakdown(
     };
   }
 
+  // Who a session came from is read from the whole session. An event filter
+  // such as path = /pricing narrows what is counted, not where it came from.
+  const whole = scopeClause({ ...options, filters: undefined });
+
   return {
     sql: `
       WITH session_acquisition AS (
@@ -244,7 +245,7 @@ export function buildBreakdown(
               session_id,
               argMin(${bd.expr}, timestamp) AS value
           FROM ${EVENTS}
-          WHERE ${scope.sql}
+          WHERE ${whole.sql}
           GROUP BY session_id
       )
       SELECT

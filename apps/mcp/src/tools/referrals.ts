@@ -4,7 +4,7 @@ import { and, asc, eq, inArray, isNotNull } from "drizzle-orm";
 import { schema } from "@falorb/db";
 import { RANGE_DESCRIPTION, parseRange, referralClicks } from "@falorb/queries";
 import type { McpContext } from "../context";
-import { requireCapability, requireScope, resolveProjects } from "../context";
+import { requireCapability, requireScope, resolveProjects, zoneOf } from "../context";
 import { failure, num, pct, table, text } from "../format";
 
 const CODE_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,62}[a-z0-9])?$/;
@@ -82,7 +82,8 @@ export function registerReferralTools(server: McpServer, ctx: () => McpContext):
       const { db, clickhouse, scope } = ctx();
       try {
         const [id] = resolveProjects(scope, project);
-        const parsed = parseRange(range);
+        const timezone = zoneOf(scope, [id]);
+        const parsed = parseRange(range, Date.now(), timezone);
 
         const links = await db
           .select()

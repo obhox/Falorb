@@ -3,10 +3,6 @@ import { isNotNull } from "drizzle-orm";
 import { db, schema } from "@falorb/db";
 import { clientKey, LIMITS, rateLimiter } from "@/server/rate-limit";
 
-// Needs real Postgres access (the `postgres` driver uses raw TCP sockets),
-// which the default Edge runtime cannot provide — see `isConfiguredLinkDomain`.
-export const runtime = "nodejs";
-
 /**
  * Content Security Policy, per request, with a fresh nonce.
  *
@@ -17,7 +13,7 @@ export const runtime = "nodejs";
  * policy is also the difference between a stored-XSS bug being a full session
  * compromise and being nothing.
  *
- * The nonce lives in middleware because that is the only layer that runs
+ * The nonce lives in proxy because that is the only layer that runs
  * before render and can vary per response. Next reads the policy off the
  * request headers and stamps the same nonce onto the framework's own inline
  * bootstrap and flight-data scripts, so `'strict-dynamic'` covers everything
@@ -62,7 +58,7 @@ function buildCsp(nonce: string): string {
 /**
  * Which hosts are configured as a project's branded referral-link domain.
  *
- * A plain `Set` of hostnames is enough — the middleware only needs to decide
+ * A plain `Set` of hostnames is enough — the proxy only needs to decide
  * *whether* a Host is a link domain at all, not which project it belongs to.
  * `/r/[code]`'s own lookup resolves the code to a project independently of
  * which domain the visitor arrived on, since a referral code is already
@@ -106,7 +102,7 @@ function isPublicSurface(pathname: string): boolean {
   return PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const host = request.headers.get("host")?.split(":")[0] ?? "";
 
   if (isPublicSurface(request.nextUrl.pathname)) {
@@ -163,7 +159,7 @@ export const config = {
      * Everything except static output and the collector-facing asset routes.
      *
      * `/api/live` is excluded on purpose: it is a long-lived server-sent event
-     * stream, and passing it through middleware buys nothing while adding a
+     * stream, and passing it through the proxy buys nothing while adding a
      * layer that can buffer it.
      */
     {

@@ -26,6 +26,8 @@ export interface DisclosureInput {
   /** Other properties data may be unified with, when identity is org-scoped. */
   siblingDomains?: string[];
   companyEnrichment?: boolean;
+  /** The site loads the session recorder. */
+  sessionReplay?: boolean;
 }
 
 export function generateDisclosure(input: DisclosureInput): string {
@@ -57,6 +59,17 @@ export function generateDisclosure(input: DisclosureInput): string {
     "- Page performance timings",
     "",
   );
+
+  if (input.sessionReplay) {
+    sections.push(
+      "### Session recordings",
+      "",
+      "Some visits are recorded so we can see where the site is confusing or broken: the pages shown, " +
+        "clicks, scrolling and mouse movement. What you type into form fields is masked before it leaves " +
+        "your browser. Other text shown on the page may be recorded. Recordings are kept for 30 days at most.",
+      "",
+    );
+  }
 
   sections.push(
     "### What is not collected",

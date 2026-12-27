@@ -185,6 +185,53 @@ async function main(): Promise<void> {
   );
   await check("cross-project people", () => crossProjectPeople(client, { projectIds: PROJECTS, range }));
 
+  console.log("\nfilters & time zones");
+  const zonedScope = {
+    ...scope,
+    timezone: "Pacific/Auckland",
+    filters: [{ field: "device_type", op: "eq" as const, value: "desktop" }],
+    sessionFilters: [{ field: "channel", op: "eq" as const, value: "organic_search" }],
+  };
+  await check("totals filtered", () => totals(client, zonedScope));
+  await check("trend zoned", () => trend(client, { ...zonedScope, metric: "visitors" }));
+  await check("trend bounce zoned", () => trend(client, { ...zonedScope, metric: "bounce_rate" }));
+  await check("trend avg_duration", () => trend(client, { ...zonedScope, metric: "avg_duration" }));
+  await check("trend by week zoned", () =>
+    trend(client, { ...zonedScope, metric: "events", interval: "week", breakdown: "path" }),
+  );
+  await check("breakdown acquisition", () => breakdown(client, { ...zonedScope, field: "source" }));
+  await check("breakdown path", () => breakdown(client, { ...zonedScope, field: "path" }));
+  await check("funnel filtered", () => funnel(client, { ...zonedScope, projectIds: [2], steps }));
+  await check("funnel dropoffs filtered", () =>
+    funnelDropoffs(client, { ...zonedScope, projectIds: [2], steps, atStep: 2 }),
+  );
+  await check("goals filtered", () => goalConversions(client, { ...zonedScope, goals: goalDefs }));
+  await check("attribution filtered", () =>
+    attribution(client, { ...zonedScope, goal: goalDefs[0]!, model: "linear" }),
+  );
+  await check("paths filtered", () => pathTransitions(client, zonedScope));
+  await check("exit pages filtered", () =>
+    exitPages(client, { ...zonedScope, minPageviews: 1 }),
+  );
+  await check("entry pages filtered", () => entryPages(client, zonedScope));
+  await check("top dropoffs filtered", () =>
+    topDropoffs(client, { ...zonedScope, minPageviews: 1 }),
+  );
+  await check("session list filtered", () => sessionList(client, zonedScope));
+  await check("retention zoned", () =>
+    retention(client, { projectIds: PROJECTS, range, timezone: "Pacific/Auckland" }),
+  );
+  await check("stickiness zoned", () =>
+    stickiness(client, { projectIds: PROJECTS, range, timezone: "Pacific/Auckland" }),
+  );
+  const timezones = { 1: "America/New_York", 2: "Pacific/Auckland" };
+  await check("portfolio overview zoned", () =>
+    portfolioOverview(client, { projectIds: PROJECTS, range, timezones }),
+  );
+  await check("sparklines zoned", () =>
+    portfolioSparklines(client, { projectIds: PROJECTS, range, timezones }),
+  );
+
   await client.close();
   console.log(`\n${passed} passed, ${failed} failed\n`);
   process.exit(failed ? 1 : 0);

@@ -36,6 +36,7 @@ export interface ProjectSettings {
   consentMode: "off" | "opt_in" | "opt_out";
   cookieless: boolean;
   retentionDays: number;
+  serverSide: boolean;
 }
 
 export function SettingsForm({
@@ -54,6 +55,7 @@ export function SettingsForm({
   const [identity, setIdentity] = useState(project.identityScope);
   const [consent, setConsent] = useState(project.consentMode);
   const [cookieless, setCookieless] = useState(project.cookieless);
+  const [serverSide, setServerSide] = useState(project.serverSide);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -66,6 +68,7 @@ export function SettingsForm({
     data.set("identity_scope", identity);
     data.set("consent_mode", consent);
     if (cookieless) data.set("cookieless", "on");
+    if (serverSide) data.set("server_side", "on");
 
     // The action returns its own "Saved", which `run` shows in preference to
     // any fallback here.
@@ -100,6 +103,14 @@ export function SettingsForm({
             placeholder="UTC"
             hint="The zone that “today” is computed against in reports."
           />
+
+          <div style={{ display: "grid", gap: 6 }}>
+            <Switch checked={serverSide} onChange={setServerSide} label="Accept server-side events" />
+            <span style={{ fontSize: "var(--size-micro)", color: "var(--text-muted)" }}>
+              Needed for the Node SDK and webhooks once a domain is listed. The project key is
+              public, so while this is on anyone who has it can send events from outside a browser.
+            </span>
+          </div>
 
           <div style={{ display: "grid", gap: 6 }}>
             <span

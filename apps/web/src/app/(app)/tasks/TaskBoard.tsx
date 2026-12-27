@@ -72,30 +72,33 @@ export function TaskBoard({
   }, [tasks, filter]);
 
   return (
-    <div style={{ display: "grid", gap: "var(--space-5)" }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "var(--space-5)" }}>
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-        <Tabs
-          value={filter}
-          onChange={setFilter}
-          tabs={[
-            { value: "all", label: "Everything", count: tasks.length },
-            {
-              value: "handoffs",
-              label: "Handed to a human",
-              count: tasks.filter((t) => t.handoffReason).length,
-            },
-            {
-              value: "agents",
-              label: "With an agent",
-              count: tasks.filter((t) => t.assigneeType === "agent").length,
-            },
-            {
-              value: "people",
-              label: "With people",
-              count: tasks.filter((t) => t.assigneeType !== "agent").length,
-            },
-          ]}
-        />
+        {/* Scrolls on a phone, where the four tabs are wider than the page. */}
+        <div style={{ maxWidth: "100%", overflowX: "auto" }}>
+          <Tabs
+            value={filter}
+            onChange={setFilter}
+            tabs={[
+              { value: "all", label: "Everything", count: tasks.length },
+              {
+                value: "handoffs",
+                label: "Handed to a human",
+                count: tasks.filter((t) => t.handoffReason).length,
+              },
+              {
+                value: "agents",
+                label: "With an agent",
+                count: tasks.filter((t) => t.assigneeType === "agent").length,
+              },
+              {
+                value: "people",
+                label: "With people",
+                count: tasks.filter((t) => t.assigneeType !== "agent").length,
+              },
+            ]}
+          />
+        </div>
         {canManage && (
           <Button
             size="sm"

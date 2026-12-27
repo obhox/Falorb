@@ -29,7 +29,7 @@ export function ProjectTabs({ tabs }: { tabs: ProjectTab[] }) {
         display: "flex",
         alignItems: "stretch",
         gap: 22,
-        padding: "0 var(--pad-panel)",
+        padding: "0 var(--page-inline)",
         borderBottom: "1px solid var(--border-subtle)",
         flex: "0 0 auto",
       }}

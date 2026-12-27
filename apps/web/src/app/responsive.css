@@ -21,7 +21,7 @@
   }
 
   .falorb-main {
-    margin-top: 48px;
+    margin-top: calc(var(--shell-pad) + 44px + var(--gutter-panel));
   }
 }
 

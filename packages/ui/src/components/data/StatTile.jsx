@@ -10,7 +10,7 @@ export function StatTile({ label, value, unit, delta, invertDelta = false, serie
   return (
     <div
       style={{
-        display: "grid", gap: 8, padding: bordered ? "14px 16px" : 0,
+        display: "grid", alignContent: "start", gap: 8, padding: bordered ? "14px 16px" : 0,
         borderRadius: "var(--radius-card)",
         background: bordered ? "var(--surface-card)" : "transparent",
         border: bordered ? "1px solid var(--border-subtle)" : "none",

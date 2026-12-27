@@ -107,3 +107,10 @@ a[data-plain] {
     animation: none !important;
   }
 }
+
+/* One centred column for every dashboard page. The header, tabs, filter bar and
+ * body all pad by this, so their edges line up however wide the window is. Their
+ * borders still run the full width of the panel. */
+:root {
+  --page-inline: max(var(--pad-panel), calc((100% - var(--content-max)) / 2));
+}

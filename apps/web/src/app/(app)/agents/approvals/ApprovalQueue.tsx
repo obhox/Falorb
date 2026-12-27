@@ -105,7 +105,7 @@ export function ApprovalQueue({
   }
 
   return (
-    <div style={{ display: "grid", gap: "var(--space-5)", maxWidth: 860 }}>
+    <div style={{ display: "grid", gap: "var(--space-5)", width: "100%", maxWidth: 860, marginInline: "auto" }}>
       <Tabs
         value={tab}
         onChange={setTab}

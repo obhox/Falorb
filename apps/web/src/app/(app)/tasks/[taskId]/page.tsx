@@ -34,7 +34,7 @@ export default async function TaskPage({ params }: { params: Promise<{ taskId: s
     <>
       <PageHeader title={task.title} meta={`opened ${dateTime(task.createdAt)}`} />
       <PageBody>
-        <div style={{ display: "grid", gap: "var(--space-5)", maxWidth: 820 }}>
+        <div style={{ display: "grid", gap: "var(--space-5)", width: "100%", maxWidth: 820, marginInline: "auto" }}>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <Badge tone={task.status === "done" ? "up" : "neutral"}>
               {task.status.replace("_", " ")}

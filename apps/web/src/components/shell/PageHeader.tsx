@@ -25,7 +25,7 @@ export function PageHeader({
         // Grows to a second row when the controls do not fit beside the title.
         minHeight: 52,
         flexWrap: "wrap",
-        padding: "8px var(--pad-panel)",
+        padding: "8px var(--page-inline)",
         borderBottom: "1px solid var(--border-subtle)",
         flex: "0 0 auto",
       }}
@@ -60,7 +60,7 @@ export function PageHeader({
       {actions && (
         <div
           className="falorb-page-header-actions"
-          style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}
+          style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8, minWidth: 0, maxWidth: "100%" }}
         >
           {actions}
         </div>
@@ -83,10 +83,17 @@ export function PageBody({
       style={{
         flex: 1,
         minHeight: 0,
-        padding: padded ? "var(--pad-panel)" : 0,
+        padding: padded ? "var(--pad-panel) var(--page-inline)" : 0,
       }}
     >
-      <div style={{ maxWidth: "var(--content-max)", display: "grid", gap: "var(--space-6)" }}>
+      <div
+        style={{
+          maxWidth: "var(--content-max)",
+          marginInline: "auto",
+          display: "grid",
+          gap: "var(--space-6)",
+        }}
+      >
         {children}
       </div>
     </div>

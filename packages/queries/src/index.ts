@@ -13,3 +13,8 @@ export * from "./persons";
 export * from "./live";
 export * from "./overview";
 export * from "./sessions";
+export * from "./time";
+export * from "./report";
+export * from "./performance";
+export * from "./diagnostics";
+export * from "./replay";

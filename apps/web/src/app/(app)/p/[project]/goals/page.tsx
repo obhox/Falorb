@@ -12,7 +12,8 @@ import { Empty } from "@/components/Empty";
 import { GoalsPanel, type GoalView } from "./GoalsPanel";
 import { bucketGrid, seriesFromTrend } from "@/lib/series";
 import { delta, money, num, pct } from "@/lib/format";
-import { one, resolveRange, type SearchParams } from "@/lib/range";
+import { one, type SearchParams } from "@/lib/range";
+import { dashboardScope } from "@/server/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -44,20 +45,15 @@ export default async function GoalsPage({
 }) {
   const { project } = await requireProject((await params).project);
   const search = await searchParams;
-  const resolved = resolveRange({
-    range: one(search, "range"),
-    from: one(search, "from"),
-    to: one(search, "to"),
-  });
+  const { resolved, timezone, scope, previousScope } = dashboardScope(project, search);
 
   const model = asModel(one(search, "model"));
   const goals = await listGoals(project.id);
-  const scope = { projectIds: [project.id], range: resolved.range };
 
   const [evaluated, current, previous, revenueTrend] = await Promise.all([
-    evaluateGoals(project.id, resolved.range, goals),
+    evaluateGoals(scope, goals),
     totals(scope),
-    totals({ projectIds: [project.id], range: resolved.previous }),
+    totals(previousScope),
     trend({ ...scope, metric: "revenue", interval: resolved.interval }),
   ]);
 
@@ -72,7 +68,7 @@ export default async function GoalsPage({
     breakdown({ ...scope, field: "channel", limit: 8, orderBy: "revenue" }),
   ]);
 
-  const buckets = bucketGrid(resolved.range, resolved.interval);
+  const buckets = bucketGrid(resolved.range, resolved.interval, timezone);
   const revenueSeries = seriesFromTrend(revenueTrend, buckets.keys, resolved.interval);
 
   const views: GoalView[] = evaluated.map((result) => ({

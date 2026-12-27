@@ -1,6 +1,7 @@
 /** A compact table. Numeric columns are mono and right-aligned. */
 export function Table({ head, rows }: { head: string[]; rows: string[][] }) {
-  const grid = `minmax(0, 1.7fr) repeat(${head.length - 1}, 92px)`;
+  // The label column keeps a readable width when there are many figures.
+  const grid = `minmax(140px, 1.7fr) repeat(${head.length - 1}, minmax(58px, 92px))`;
 
   return (
     <div className="falorb-scroll-x">

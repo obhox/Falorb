@@ -26,6 +26,7 @@ import {
   personLabel,
   relative,
 } from "@/lib/format";
+import { safeTimeZone } from "@/lib/time";
 import { one, resolveRange, type SearchParams } from "@/lib/range";
 
 export const metadata: Metadata = { title: "Insights" };
@@ -46,11 +47,6 @@ export default async function InsightsPage({
 }) {
   const session = await requireSession();
   const search = await searchParams;
-  const resolved = resolveRange({
-    range: one(search, "range"),
-    from: one(search, "from"),
-    to: one(search, "to"),
-  });
 
   if (session.projects.length === 0) {
     return (
@@ -79,12 +75,20 @@ export default async function InsightsPage({
     ? session.projects.filter((p) => selected.includes(p.slug))
     : session.projects;
   const projectIds = scoped.map((p) => p.id);
+  // Properties that disagree about where midnight is can only be added in UTC.
+  const zones = new Set(scoped.map((p) => safeTimeZone(p.timezone)));
+  const timezone = zones.size === 1 ? [...zones][0]! : "UTC";
+  const resolved = resolveRange(
+    { range: one(search, "range"), from: one(search, "from"), to: one(search, "to") },
+    Date.now(),
+    timezone,
+  );
 
   const [current, previous, rows, overTime, crossing, savedInsights] = await Promise.all([
     totals({ projectIds, range: resolved.range }),
     totals({ projectIds, range: resolved.previous }),
     breakdown({ projectIds, range: resolved.range, field: dimension, limit: 20 }),
-    trend({ projectIds, range: resolved.range, metric, interval: resolved.interval }),
+    trend({ projectIds, range: resolved.range, timezone, metric, interval: resolved.interval }),
     crossProjectPeople({
       projectIds,
       range: resolved.range,
@@ -95,7 +99,7 @@ export default async function InsightsPage({
   ]);
   const canManage = can.writeAnalysis(session.workspace.role);
 
-  const buckets = bucketGrid(resolved.range, resolved.interval);
+  const buckets = bucketGrid(resolved.range, resolved.interval, timezone);
   const series = seriesFromTrend(overTime, buckets.keys, resolved.interval);
   const now = Date.now();
 

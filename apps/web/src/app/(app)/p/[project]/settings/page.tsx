@@ -63,10 +63,23 @@ export default async function ProjectSettingsPage({
 
       <Card
         title="Install"
-        subtitle="One tag in <head>. 1.94 KB gzipped, no cookies in cookieless mode."
+        subtitle="One tag in <head>. 3 KB gzipped, no cookies in cookieless mode."
       >
         <div style={{ display: "grid", gap: "var(--space-7)" }}>
           <CopyField value={snippet} />
+          <CopyField
+            label="Optional: heatmaps (add after the tracker)"
+            value={`<script defer src="${ingest}/h.js"></script>`}
+          />
+          <CopyField
+            label="Optional: session replay (add after the tracker)"
+            value={`<script defer src="${ingest}/s.js" data-sample="1"></script>`}
+          />
+          <p style={{ fontSize: "var(--size-micro)", color: "var(--text-muted)", maxWidth: "66ch" }}>
+            Replay records what visitors see. Form fields are masked, and email addresses and long
+            numbers are removed, but other text on the page is kept: mark private parts with
+            data-falorb-mask or data-falorb-block, and say so in your privacy notice.
+          </p>
           <CopyField label="Public key" value={project.publicKey} />
           <p style={{ fontSize: "var(--size-micro)", color: "var(--text-muted)", maxWidth: "66ch" }}>
             The public key ships in your page source by design — it identifies the property, it does
@@ -104,6 +117,7 @@ export default async function ProjectSettingsPage({
           consentMode: project.consentMode,
           cookieless: project.cookieless === 1,
           retentionDays: project.retentionDays,
+          serverSide: (project.settings as { serverSide?: unknown })?.serverSide === true,
         }}
         canEdit={can.manageProject(session.workspace.role)}
       />

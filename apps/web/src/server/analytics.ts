@@ -136,9 +136,17 @@ export const installStatus = (o: { projectIds: number[]; now?: number }) =>
 export const hostStatus = (o: { projectIds: number[]; now?: number; limit?: number }) =>
   q.hostStatus(ch(), o);
 
-export const portfolioOverview = (o: { projectIds: number[]; range: q.DateRange }) =>
+export const portfolioOverview = (o: {
+  projectIds: number[];
+  range: q.DateRange;
+  timezones?: Record<number, string>;
+}) =>
   q.portfolioOverview(ch(), o);
-export const portfolioSparklines = (o: { projectIds: number[]; range: q.DateRange }) =>
+export const portfolioSparklines = (o: {
+  projectIds: number[];
+  range: q.DateRange;
+  timezones?: Record<number, string>;
+}) =>
   q.portfolioSparklines(ch(), o);
 export const crossProjectPeople = (o: {
   projectIds: number[];
@@ -146,3 +154,24 @@ export const crossProjectPeople = (o: {
   minProjects?: number;
   limit?: number;
 }) => q.crossProjectPeople(ch(), o);
+
+// ---- Speed and revenue -----------------------------------------------------
+
+export const webVitals = (o: q.QueryScope & { by?: "path" | "device_type"; limit?: number }) =>
+  q.webVitals(ch(), o);
+export const revenueSummary = (o: q.QueryScope) => q.revenueSummary(ch(), o);
+
+// ---- Errors and heatmaps ---------------------------------------------------
+
+export const errorGroups = (o: q.QueryScope) => q.errorGroups(ch(), o);
+export const errorOccurrences = (o: q.QueryScope & { message: string }) =>
+  q.errorOccurrences(ch(), o);
+export const clickedPages = (o: q.ClickScope) => q.clickedPages(ch(), o);
+export const clickCells = (o: q.ClickScope) => q.clickCells(ch(), o);
+export const clickedElements = (o: q.ClickScope) => q.clickedElements(ch(), o);
+
+// ---- Session replay --------------------------------------------------------
+
+export const recordings = (o: Parameters<typeof q.recordings>[1]) => q.recordings(ch(), o);
+export const recordingEvents = (o: Parameters<typeof q.recordingEvents>[1]) =>
+  q.recordingEvents(ch(), o);

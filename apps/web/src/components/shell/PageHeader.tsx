@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 
 /**
- * The 52px page header: title and meta on the left, controls on the right.
+ * The page header: title and meta on the left, controls on the right.
  *
- * Fixed height and a hairline bottom border, so tabs can sit directly beneath
+ * One 52px row, and a hairline bottom border, so tabs can sit directly beneath
  * it without a gap — the design system's layout rule for every screen.
  */
 export function PageHeader({
@@ -22,8 +22,10 @@ export function PageHeader({
         display: "flex",
         alignItems: "center",
         gap: 14,
-        height: 52,
-        padding: "0 var(--pad-panel)",
+        // Grows to a second row when the controls do not fit beside the title.
+        minHeight: 52,
+        flexWrap: "wrap",
+        padding: "8px var(--pad-panel)",
         borderBottom: "1px solid var(--border-subtle)",
         flex: "0 0 auto",
       }}

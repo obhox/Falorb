@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   AUTO_EVENTS,
   MAX_CLOCK_SKEW_MS,
+  SESSION_TIMEOUT_MS,
   classifyReferrer,
   parseRefCode,
   parseUrl,
@@ -28,6 +29,11 @@ export interface DecodeContext {
   geo: GeoResult;
   saltSecret: string;
   receivedAt: number;
+  /**
+   * The batch came from a server, not a browser. The caller's address and
+   * user agent describe that server, so neither says anything about the person.
+   */
+  serverSide?: boolean;
 }
 
 /**
@@ -39,7 +45,9 @@ export interface DecodeContext {
  */
 export function decodeBatch(batch: WireBatch, ctx: DecodeContext): FalorbEvent[] {
   const { project, receivedAt } = ctx;
-  const ua = parseUserAgent(ctx.userAgent);
+  const ua = ctx.serverSide
+    ? { ...parseUserAgent(""), browser: "", os: "" }
+    : parseUserAgent(ctx.userAgent);
 
   // distinct_id is always the *device*, never the identified user id. Keeping
   // it device-scoped means person resolution has exactly one input, and a user
@@ -48,9 +56,25 @@ export function decodeBatch(batch: WireBatch, ctx: DecodeContext): FalorbEvent[]
   const distinctId = batch.d;
   const personId = derivePersonId(project.id, distinctId);
   const sessionId = deriveSessionId(project.id, batch.s);
-  const ipHash = ctx.ip ? hashIp(ctx.ip, project.id, ctx.saltSecret, new Date(receivedAt)) : "";
+  const ipHash = ctx.ip && !ctx.serverSide ? hashIp(ctx.ip, project.id, ctx.saltSecret, new Date(receivedAt)) : "";
 
-  return batch.e.map((raw) => decodeEvent(raw, batch, ctx, { ua, distinctId, personId, sessionId, ipHash }));
+  return batch.e.map((raw) =>
+    decodeEvent(raw, batch, ctx, {
+      ua,
+      distinctId,
+      personId,
+      // A server has no browsing session, and sends one id per user for ever.
+      // Cut it into half-hour windows so it cannot become a single session
+      // lasting months. Fixed windows need no state on the hot path.
+      sessionId: ctx.serverSide
+        ? deriveSessionId(
+            project.id,
+            `${batch.s}:${Math.floor(clampTimestamp(raw.t, receivedAt) / SESSION_TIMEOUT_MS)}`,
+          )
+        : sessionId,
+      ipHash,
+    }),
+  );
 }
 
 interface BatchDerived {

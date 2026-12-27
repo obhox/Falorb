@@ -10,6 +10,7 @@ import {
 import { PageBody } from "@/components/shell/PageHeader";
 import { StatStrip } from "@/components/StatStrip";
 import { num, pct } from "@/lib/format";
+import { safeTimeZone } from "@/lib/time";
 import { one, resolveRange, type SearchParams } from "@/lib/range";
 import { ReferralsPanel, type ReferralLinkView } from "./ReferralsPanel";
 import { BrandedDomainCard, type BrandedDomainView } from "./BrandedDomainCard";
@@ -37,7 +38,7 @@ export default async function ReferralsPage({
     range: one(search, "range"),
     from: one(search, "from"),
     to: one(search, "to"),
-  });
+  }, Date.now(), safeTimeZone(project.timezone));
 
   const [links, domainStatus] = await Promise.all([
     listReferralLinks(project.id),

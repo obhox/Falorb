@@ -24,6 +24,9 @@ const project: CachedProject = {
 const NOW = 1_800_000_000_000;
 
 function ctx(overrides: Partial<Parameters<typeof decodeBatch>[1]> = {}) {
+  if (overrides.serverSide) {
+    overrides = { geo: { country: "", region: "", city: "", asn: 0, asnOrg: "" }, ...overrides };
+  }
   return {
     project,
     userAgent:
@@ -279,5 +282,21 @@ describe("PII masking", () => {
     // Short product codes must survive; a 16-digit number must not.
     expect(e.propsStr.sku).toBe("SKU-4821");
     expect(e.propsStr.card).toBe("[redacted]");
+  });
+});
+
+describe("server-sent events", () => {
+  const at = (t: number) =>
+    decodeBatch(batch([{ n: "upgrade", t }]), ctx({ serverSide: true, userAgent: "node" }))[0]!;
+
+  it("does not report the server's location or device", () => {
+    const e = at(NOW);
+    expect([e.country, e.city, e.ipHash, e.browser, e.os]).toEqual(["", "", "", "", ""]);
+    expect(e.isBot).toBe(false);
+  });
+
+  it("splits one long-lived id into separate sessions", () => {
+    expect(at(NOW - 2 * 3_600_000).sessionId).not.toBe(at(NOW).sessionId);
+    expect(at(NOW).sessionId).toBe(at(NOW).sessionId);
   });
 });

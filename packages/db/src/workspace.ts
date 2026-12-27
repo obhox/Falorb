@@ -15,6 +15,8 @@ import type { Database } from "./index";
  */
 
 export interface Workspace {
+  /** Set when the caller is an API key restricted to one property. */
+  projectId?: number | null;
   organizationId: string;
   organizationName: string;
   role: string;

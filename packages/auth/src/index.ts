@@ -112,6 +112,8 @@ export function createAuth(options: AuthOptions) {
       requireEmailVerification: requireVerification(),
       autoSignIn: true,
 
+      // Whoever had the old password should not keep a session after a reset.
+      revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url }) => {
         await mailer().send(resetPasswordMail(user.email, url));
       },

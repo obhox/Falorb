@@ -59,7 +59,8 @@ see *Backend surface not yet in the dashboard*. Verification commands are in
 | ✅ | Cookieless mode | Session-scoped id, no persistence |
 | ✅ | Size gate in CI | `pnpm --filter @falorb/tracker size` |
 | ✅ | Dead-click detection | Detected by consequence: a click on something interactive where neither the URL nor the DOM changed within 500ms |
-| ⬜ | Session replay | Deliberately deferred; schema and tracker leave the extension point |
+| ✅ | Click heatmaps | Opt-in second script, `/h.js`; clicks are stored apart from events |
+| ✅ | Session replay | Opt-in `/s.js`; form fields masked, sampled with `data-sample`, kept 30 days at most |
 
 ## 3. Ingest — `apps/ingest`
 
@@ -383,6 +384,16 @@ layer.
 | ✅ | SSE live streaming | `/api/live/[project]`, 3s poll, cursor-advanced, 30-min self-close |
 | ✅ | Light & dark themes | Cookie-backed, server-rendered so there is no flash; "system" follows the OS |
 | ✅ | Roles enforced | Every mutation re-derives the caller's role server-side; see §14c |
+
+**Also on each property:** a filter bar (click any breakdown row), custom dates
+with previous-period or previous-year comparison, CSV export on the summary and
+campaign panels, and Campaigns, Revenue, Speed, Errors, Heatmaps and Replay
+tabs. Days are cut in the property's time zone.
+
+**Public stats API:** `GET /api/stats/:project/:report?range=30d&f=field~op~value&format=csv`
+with `Authorization: Bearer <key>`. Reports: `summary`, `timeseries`, `pages`,
+`channels`, `sources`, `countries` and the other breakdowns; an unknown name
+returns the list.
 
 ## 14a. Design system — `packages/ui`
 

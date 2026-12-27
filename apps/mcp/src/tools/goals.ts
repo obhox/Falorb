@@ -10,7 +10,7 @@ import {
   type GoalDefinition,
 } from "@falorb/queries";
 import type { McpContext } from "../context";
-import { requireCapability, requireScope, resolveProjects } from "../context";
+import { requireCapability, requireScope, resolveProjects, zoneOf } from "../context";
 import { failure, money, num, pct, table, text } from "../format";
 
 /**
@@ -191,7 +191,8 @@ export function registerGoalTools(server: McpServer, ctx: () => McpContext): voi
       const { db, clickhouse, scope } = ctx();
       try {
         const [id] = resolveProjects(scope, project);
-        const parsed = parseRange(range);
+        const timezone = zoneOf(scope, [id]);
+        const parsed = parseRange(range, Date.now(), timezone);
 
         const rows = await db
           .select()
@@ -250,7 +251,8 @@ export function registerGoalTools(server: McpServer, ctx: () => McpContext): voi
       const { db, clickhouse, scope } = ctx();
       try {
         const [id] = resolveProjects(scope, project);
-        const parsed = parseRange(range);
+        const timezone = zoneOf(scope, [id]);
+        const parsed = parseRange(range, Date.now(), timezone);
 
         const [goal] = await db
           .select()

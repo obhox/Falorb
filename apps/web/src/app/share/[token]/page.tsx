@@ -9,6 +9,7 @@ import { BreakdownCard } from "@/components/BreakdownCard";
 import { Empty } from "@/components/Empty";
 import { bucketGrid, seriesFromTrend } from "@/lib/series";
 import { countryLabel, delta, duration, num, pct } from "@/lib/format";
+import { safeTimeZone } from "@/lib/time";
 import { one, resolveRange, type SearchParams } from "@/lib/range";
 
 export const dynamic = "force-dynamic";
@@ -55,24 +56,25 @@ export default async function SharedSummaryPage({
   if (!share) notFound();
 
   const search = await searchParams;
+  const timezone = safeTimeZone(share.timezone);
   const resolved = resolveRange({
     range: one(search, "range"),
     from: one(search, "from"),
     to: one(search, "to"),
-  });
+  }, Date.now(), timezone);
 
-  const scope = { projectIds: [share.projectId], range: resolved.range };
+  const scope = { projectIds: [share.projectId], range: resolved.range, timezone };
 
   const [current, previous, visitorTrend, pages, channels, countries] = await Promise.all([
     totals(scope),
-    totals({ projectIds: [share.projectId], range: resolved.previous }),
+    totals({ ...scope, range: resolved.previous }),
     trend({ ...scope, metric: "visitors", interval: resolved.interval }),
     breakdown({ ...scope, field: "path", limit: 8 }),
     breakdown({ ...scope, field: "channel", limit: 8 }),
     breakdown({ ...scope, field: "country", limit: 8 }),
   ]);
 
-  const buckets = bucketGrid(resolved.range, resolved.interval);
+  const buckets = bucketGrid(resolved.range, resolved.interval, timezone);
   const visitors = seriesFromTrend(visitorTrend, buckets.keys, resolved.interval);
 
   return (

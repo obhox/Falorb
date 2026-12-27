@@ -6,7 +6,8 @@ import { PathSankey } from "@/components/PathSankey";
 import { Empty } from "@/components/Empty";
 import { Table } from "@/components/Table";
 import { duration, num, pct } from "@/lib/format";
-import { one, resolveRange, type SearchParams } from "@/lib/range";
+import { one, type SearchParams } from "@/lib/range";
+import { dashboardScope } from "@/server/scope";
 
 export const dynamic = "force-dynamic";
 
@@ -27,14 +28,9 @@ export default async function PathsPage({
 }) {
   const { project } = await requireProject((await params).project);
   const search = await searchParams;
-  const resolved = resolveRange({
-    range: one(search, "range"),
-    from: one(search, "from"),
-    to: one(search, "to"),
-  });
+  const { resolved, scope } = dashboardScope(project, search);
 
   const startPath = one(search, "path");
-  const scope = { projectIds: [project.id], range: resolved.range };
 
   const [transitions, exits, entries, frustrations] = await Promise.all([
     pathTransitions({ ...scope, limit: 40, ...(startPath ? { startPath } : {}) }),

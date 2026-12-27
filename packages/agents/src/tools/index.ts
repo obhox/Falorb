@@ -1,4 +1,4 @@
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z } from "zod";
 import type { ToolSpec } from "@falorb/ai";
 import type { AgentRecord, AnyToolDefinition, Toolkit } from "../types";
 import { TOOLKITS } from "../types";
@@ -79,7 +79,7 @@ export function isToolkit(value: string): value is Toolkit {
 /**
  * Tool definitions in the shape the model reads.
  *
- * `zodToJsonSchema` with `$refStrategy: "none"` matters: OpenAI-compatible
+ * `reused: "inline"` matters: OpenAI-compatible
  * function schemas are not reliably resolved when they contain `$ref`s into
  * a `definitions` block, and a shared sub-schema — `projectArg` appears in
  * six tools — is exactly what makes zod emit them. Inlining costs a few
@@ -90,9 +90,11 @@ export function toSpecs(tools: AnyToolDefinition[]): ToolSpec[] {
   return tools.map((t) => ({
     name: t.name,
     description: t.description,
-    parameters: zodToJsonSchema(t.input, { $refStrategy: "none", target: "openApi3" }) as Record<
-      string,
-      unknown
-    >,
+    // `io: "input"` so a field with a default is not reported as required.
+    parameters: z.toJSONSchema(t.input, {
+      target: "openapi-3.0",
+      io: "input",
+      reused: "inline",
+    }) as Record<string, unknown>,
   }));
 }

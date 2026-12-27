@@ -1,3 +1,4 @@
+import { isTimeZone } from "@falorb/queries";
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { and, desc, eq } from "drizzle-orm";
@@ -335,7 +336,7 @@ export function registerManagementTools(server: McpServer, ctx: () => McpContext
           .max(20)
           .optional()
           .describe('Hosts allowed to send events, e.g. ["acme.example", "app.acme.example"]. Can be added later in settings.'),
-        timezone: z.string().optional().describe('IANA timezone "today" is computed against in reports. Defaults to UTC.'),
+        timezone: z.string().refine(isTimeZone, "Not a time zone").optional().describe('IANA timezone "today" is computed against in reports. Defaults to UTC.'),
         slug: z.string().optional().describe("Preferred slug; a suffix is appended on collision. Derived from the name if omitted."),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },

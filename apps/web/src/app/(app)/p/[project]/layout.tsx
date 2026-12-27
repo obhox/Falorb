@@ -3,6 +3,7 @@ import { requireProject } from "@/server/session";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { ProjectTabs } from "@/components/shell/ProjectTabs";
 import { RangePicker } from "@/components/shell/RangePicker";
+import { FilterBar } from "@/components/shell/FilterBar";
 
 export async function generateMetadata({
   params,
@@ -41,6 +42,12 @@ export default async function ProjectLayout({
     { href: `${base}/funnels`, label: "Funnels" },
     { href: `${base}/paths`, label: "Paths" },
     { href: `${base}/content`, label: "Content" },
+    { href: `${base}/campaigns`, label: "Campaigns" },
+    { href: `${base}/revenue`, label: "Revenue" },
+    { href: `${base}/speed`, label: "Speed" },
+    { href: `${base}/errors`, label: "Errors" },
+    { href: `${base}/heatmaps`, label: "Heatmaps" },
+    { href: `${base}/replay`, label: "Replay" },
     { href: `${base}/retention`, label: "Retention" },
     { href: `${base}/events`, label: "Events" },
     { href: `${base}/crawlers`, label: "AI & crawlers" },
@@ -58,6 +65,7 @@ export default async function ProjectLayout({
         actions={<RangePicker />}
       />
       <ProjectTabs tabs={tabs} />
+      <FilterBar />
       {children}
     </>
   );

@@ -71,7 +71,7 @@ const VERSION = "1";
 
   // Default the collector origin to wherever this script was served from, so
   // the common case needs only data-project.
-  let host = cfg.host ?? "";
+  let host = cfg.host;
   if (!host) {
     try {
       host = new URL(script.src).origin;
@@ -83,7 +83,7 @@ const VERSION = "1";
   const autoCapture = cfg.auto !== "0";
   const cookieless = cfg.cookieless === "1";
   const requireConsent = cfg.consent === "opt-in";
-  const crossDomains = (cfg.crossDomain ?? "")
+  const crossDomains = (cfg.crossDomain || "")
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
@@ -111,7 +111,11 @@ const VERSION = "1";
   let flushTimer: ReturnType<typeof setTimeout> | undefined;
   let consentGranted = !requireConsent || store(CONSENT_KEY) === "1";
 
+  // The whole address, so a change of only ?query or #hash is a new page.
   let lastPath = "";
+  // Where the current page was, for its exit event: by the time a single-page
+  // app reports a navigation, location already names the next page.
+  let pageUrl: string | undefined;
   let pageEnteredAt = now();
   let maxScroll = 0;
   // A page can only be left once. Closing a tab fires visibilitychange->hidden
@@ -221,19 +225,12 @@ const VERSION = "1";
     const userId = store(USER_KEY);
     if (userId) body.i = userId;
 
-    const s = w.screen;
-    if (s) {
-      body.sw = s.width;
-      body.sh = s.height;
-    }
+    body.sw = w.screen.width;
+    body.sh = w.screen.height;
     body.vw = w.innerWidth;
     body.vh = w.innerHeight;
     body.l = nav.language;
-    try {
-      body.tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    } catch {
-      /* older browsers */
-    }
+    body.tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
     const linkToken = crossDomainToken();
     if (linkToken) body.xl = linkToken;
@@ -244,27 +241,22 @@ const VERSION = "1";
     // sendBeacon survives the page being torn down; fetch(keepalive) is the
     // fallback. A plain fetch would be cancelled mid-navigation and lose the
     // exit event, which is precisely the one that matters for drop-off.
-    // `typeof` rather than truthiness: TypeScript's lib types declare these as
-    // always present, but the runtime check still matters on older browsers.
-    const hasBeacon = typeof nav.sendBeacon === "function";
+    // Every browser that can run this bundle has fetch, so only the beacon is
+    // feature-detected.
     try {
-      if (sync && hasBeacon && nav.sendBeacon(url, payload)) return;
-      if (typeof w.fetch === "function") {
-        void fetch(url, {
-          method: "POST",
-          body: payload,
-          keepalive: true,
-          // `mode` is not set: "cors" is already the default for fetch, and
-          // the byte budget does not pay for restating a default. `credentials`
-          // is, because its default is "same-origin" — which would attach the
-          // site's own cookies whenever the collector is self-hosted on the
-          // same origin as the page.
-          credentials: "omit",
-          headers: { "Content-Type": "text/plain" },
-        }).catch(() => {});
-        return;
-      }
-      if (hasBeacon) nav.sendBeacon(url, payload);
+      if (sync && nav.sendBeacon?.(url, payload)) return;
+      void fetch(url, {
+        method: "POST",
+        body: payload,
+        keepalive: true,
+        // `mode` is not set: "cors" is already the default for fetch, and
+        // the byte budget does not pay for restating a default. `credentials`
+        // is, because its default is "same-origin" — which would attach the
+        // site's own cookies whenever the collector is self-hosted on the
+        // same origin as the page.
+        credentials: "omit",
+        headers: { "Content-Type": "text/plain" },
+      }).catch(() => {});
     } catch {
       /* never surface a transport failure to the page */
     }
@@ -319,6 +311,8 @@ const VERSION = "1";
         "",
         location.pathname + (qs ? "?" + qs : "") + location.hash,
       );
+      // Tidying the address is not a navigation.
+      lastPath = location.href;
       return token;
     } catch {
       return null;
@@ -348,7 +342,7 @@ const VERSION = "1";
   }
 
   function page(url?: string): void {
-    const path = url ?? location.pathname;
+    const path = url ?? location.href;
     if (path === lastPath) return;
 
     if (lastPath) sendPageLeave();
@@ -370,6 +364,7 @@ const VERSION = "1";
     if (!enqueue(e)) return;
 
     lastPath = path;
+    pageUrl = e.u;
     pageEnteredAt = now();
     maxScroll = 0;
     leaveSent = false;
@@ -378,7 +373,10 @@ const VERSION = "1";
   function sendPageLeave(): void {
     if (leaveSent) return;
     leaveSent = true;
-    const e = base("$pageleave", { scroll_depth: maxScroll });
+    // Each tab switch reports the running total again. `pv` names the visit,
+    // so reports can keep only the longest.
+    const e = base("$pageleave", { scroll_depth: maxScroll, pv: pageEnteredAt });
+    e.u = pageUrl;
     e.du = now() - pageEnteredAt;
     enqueue(e);
   }
@@ -386,17 +384,14 @@ const VERSION = "1";
   function identify(userId: string, traits?: Props): void {
     if (!userId) return;
     store(USER_KEY, userId);
-    const e = base("$identify");
-    if (traits) e.p = traits;
-    enqueue(e);
+    track("$identify", traits);
     // Identity changes are the trigger for a server-side person merge, so send
     // immediately rather than waiting out the batch window.
     flush();
   }
 
   function group(groupId: string, traits?: Props): void {
-    const e = base("$group", { ...(traits ?? {}), group_id: groupId });
-    enqueue(e);
+    track("$group", { ...traits, group_id: groupId });
   }
 
   function revenue(amount: number, currency?: string, props?: Props): void {
@@ -435,18 +430,14 @@ const VERSION = "1";
     // popstate alone misses programmatic route changes entirely.
     const push = history.pushState;
     const replace = history.replaceState;
-    if (push) {
-      history.pushState = function (...args) {
-        push.apply(this, args as never);
-        setTimeout(page, 0);
-      };
-    }
-    if (replace) {
-      history.replaceState = function (...args) {
-        replace.apply(this, args as never);
-        setTimeout(page, 0);
-      };
-    }
+    history.pushState = function (...args) {
+      push.apply(this, args as never);
+      setTimeout(page, 0);
+    };
+    history.replaceState = function (...args) {
+      replace.apply(this, args as never);
+      setTimeout(page, 0);
+    };
     w.addEventListener("popstate", () => page());
 
     // Clicks: outbound, downloads, tagged elements, and rage detection.
@@ -459,7 +450,7 @@ const VERSION = "1";
       (ev) => {
         try {
           const t = ev.target as Element | null;
-          if (!t || !t.closest) return;
+          if (!t?.closest) return;
 
           // Rage click: three clicks inside 700ms within a 30px radius.
           const tNow = now();
@@ -500,7 +491,7 @@ const VERSION = "1";
             const PROP_PREFIX = "falorbProp";
             for (const k in tagged.dataset) {
               if (k.indexOf(PROP_PREFIX) === 0) {
-                props[k.slice(PROP_PREFIX.length).toLowerCase()] = tagged.dataset[k] ?? "";
+                props[k.slice(PROP_PREFIX.length).toLowerCase()] = tagged.dataset[k]!;
               }
             }
             track(name, props);
@@ -519,7 +510,7 @@ const VERSION = "1";
       (ev) => {
         try {
           const f = ev.target as HTMLFormElement;
-          track("$form_submit", { id: f.id || "", name: f.name || "", action: f.action || "" });
+          track("$form_submit", { id: f.id, name: f.name, action: f.action });
         } catch {
           /* ignore */
         }
@@ -540,7 +531,7 @@ const VERSION = "1";
             const el = d.documentElement;
             const total = el.scrollHeight - el.clientHeight;
             if (total <= 0) return;
-            const pct = Math.min(100, Math.round(((w.scrollY || 0) / total) * 100));
+            const pct = Math.min(100, Math.round((w.scrollY / total) * 100));
             if (pct > maxScroll) maxScroll = pct;
           } catch {
             /* ignore */
@@ -553,8 +544,8 @@ const VERSION = "1";
     w.addEventListener("error", (ev) => {
       track("$error", {
         message: String(ev.message).slice(0, 300),
-        source: String(ev.filename ?? "").slice(0, 200),
-        line: ev.lineno ?? 0,
+        source: String(ev.filename).slice(0, 200),
+        line: ev.lineno,
       });
     });
 
@@ -571,7 +562,6 @@ const VERSION = "1";
    * and report once on the way out.
    */
   function vitals(): void {
-    if (!w.PerformanceObserver) return;
     const v: Props = {};
 
     const observe = (type: string, cb: (e: PerformanceEntry) => void) => {
@@ -633,8 +623,6 @@ const VERSION = "1";
    * text is expected to do nothing and reporting it would drown the real ones.
    */
   function detectDeadClick(target: Element): void {
-    if (!w.MutationObserver || !d.body) return;
-
     // A bare `[role]` rather than enumerating button/link/tab: it is shorter
     // *and* broader, catching menuitem, option, checkbox and every other
     // interactive role without listing them.
@@ -643,8 +631,15 @@ const VERSION = "1";
     );
     if (!clickable) return;
 
-    // A disabled control is *supposed* to do nothing.
-    if ((clickable as HTMLButtonElement).disabled) return;
+    // Disabled controls are *supposed* to do nothing. Text boxes, mail links
+    // and new-tab links do their work without touching this page.
+    if (
+      (clickable as HTMLButtonElement).disabled ||
+      clickable.matches(
+        "textarea,select,input:not([type=submit]),[role=textbox],[target],[href^=mailto],[href^=tel],[download]",
+      )
+    )
+      return;
 
     const urlBefore = location.href;
     let mutated = false;
@@ -681,7 +676,7 @@ const VERSION = "1";
   }
 
   function labelOf(el: Element): string {
-    return (el.textContent ?? "").trim().slice(0, 80);
+    return el.textContent!.trim().slice(0, 80);
   }
 
   // --- lifecycle -----------------------------------------------------------

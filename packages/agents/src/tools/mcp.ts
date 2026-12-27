@@ -108,7 +108,7 @@ export const mcpTools: AnyToolDefinition[] = [
     input: z.object({
       connectionId: z.string().uuid().describe("From list_mcp_tools."),
       tool: z.string().describe("The exact tool name, as returned by list_mcp_tools."),
-      arguments: z.record(z.unknown()).default({}),
+      arguments: z.record(z.string(), z.unknown()).default({}),
     }),
     capability: "actOnIntegrations",
     effect: "external",

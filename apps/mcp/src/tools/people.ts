@@ -15,7 +15,7 @@ import {
   type Filter,
 } from "@falorb/queries";
 import type { McpContext } from "../context";
-import { projectName, requireCapability, requireLocalOperator, requireScope, resolveProjects } from "../context";
+import { projectName, requireCapability, requireLocalOperator, requireScope, resolveProjects, zoneOf } from "../context";
 import { ago, duration, failure, money, num, pct, table, text } from "../format";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,7 +42,8 @@ export function registerPeopleTools(server: McpServer, ctx: () => McpContext): v
       const { clickhouse, scope } = ctx();
       try {
         const projectIds = resolveProjects(scope, project);
-        const parsed = parseRange(range);
+        const timezone = zoneOf(scope, projectIds);
+        const parsed = parseRange(range, Date.now(), timezone);
         const rows = await personList(clickhouse, {
           projectIds,
           range: parsed,
@@ -355,7 +356,8 @@ export function registerPeopleTools(server: McpServer, ctx: () => McpContext): v
           return failure(`"${person_id}" is not a full person UUID.`);
         }
         const projectIds = resolveProjects(scope, project);
-        const parsed = parseRange(range);
+        const timezone = zoneOf(scope, projectIds);
+        const parsed = parseRange(range, Date.now(), timezone);
         const rows = await sessionList(clickhouse, {
           projectIds,
           range: parsed,

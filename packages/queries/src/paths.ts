@@ -1,6 +1,7 @@
 import type { ClickHouseClient } from "@clickhouse/client";
 import {
   EVENTS,
+  VISIT_KEY,
   clampLimit,
   runQuery,
   scopeClause,
@@ -113,6 +114,7 @@ export function buildExitPages(
               path,
               timestamp,
               duration_ms,
+              ${VISIT_KEY} AS visit,
               props_num['scroll_depth'] AS scroll,
               name,
               -- Every event carries the URL of the page it happened on, so the
@@ -128,12 +130,23 @@ export function buildExitPages(
           GROUP BY path
       ),
       views AS (
+          SELECT path, countIf(name = '$pageview') AS pageviews
+          FROM session_events
+          GROUP BY path
+      ),
+      dwell AS (
+          -- One row per visit first, so a visit that switched tabs five times
+          -- still weighs as one.
           SELECT
               path,
-              countIf(name = '$pageview')                       AS pageviews,
-              avgIf(duration_ms, duration_ms > 0) / 1000        AS avg_time_sec,
-              avgIf(scroll, scroll > 0)                         AS avg_scroll
-          FROM session_events
+              avgIf(ms, ms > 0) / 1000     AS avg_time_sec,
+              avgIf(depth, depth > 0)      AS avg_scroll
+          FROM (
+              SELECT path, max(duration_ms) AS ms, max(scroll) AS depth
+              FROM session_events
+              WHERE duration_ms > 0 OR scroll > 0
+              GROUP BY session_id, path, visit
+          )
           GROUP BY path
       )
       SELECT
@@ -141,10 +154,11 @@ export function buildExitPages(
           ifNull(e.exits, 0)                                   AS exits,
           v.pageviews                                          AS pageviews,
           round(100 * ifNull(e.exits, 0) / nullIf(v.pageviews, 0), 2) AS exit_rate,
-          round(v.avg_time_sec, 1)                             AS avg_time_sec,
-          round(v.avg_scroll, 1)                               AS avg_scroll
+          round(d.avg_time_sec, 1)                             AS avg_time_sec,
+          round(d.avg_scroll, 1)                               AS avg_scroll
       FROM views AS v
       LEFT JOIN exits AS e ON e.path = v.path
+      LEFT JOIN dwell AS d ON d.path = v.path
       WHERE v.pageviews >= {minPageviews:UInt32}
       ORDER BY exit_rate DESC, exits DESC
       LIMIT {limit:UInt32}

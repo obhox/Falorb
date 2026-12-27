@@ -129,6 +129,11 @@ services:
       DATABASE_URL: postgresql://falorb:${SERVICE_PASSWORD_POSTGRES}@postgres:5432/falorb
       REDIS_URL: redis://:${SERVICE_PASSWORD_REDIS}@redis:6379
       FALORB_SALT_SECRET: ${SERVICE_BASE64_64_SALT}
+      CLICKHOUSE_USER: falorb
+      CLICKHOUSE_PASSWORD: ${SERVICE_PASSWORD_CLICKHOUSE}
+      CLICKHOUSE_DB: falorb
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_DATABASE: falorb
       # Geo enrichment. The entrypoint downloads the database into the volume
       # below on first boot and refreshes it once it is older than
       # GEOIP_MAX_AGE_DAYS. Leaving the licence key unset is supported: the
@@ -196,6 +201,11 @@ services:
       SERVICE_FQDN_API_3003: /
       PORT: 3003
       DATABASE_URL: postgresql://falorb:${SERVICE_PASSWORD_POSTGRES}@postgres:5432/falorb
+      CLICKHOUSE_USER: falorb
+      CLICKHOUSE_PASSWORD: ${SERVICE_PASSWORD_CLICKHOUSE}
+      CLICKHOUSE_DB: falorb
+      CLICKHOUSE_URL: http://clickhouse:8123
+      CLICKHOUSE_DATABASE: falorb
       BETTER_AUTH_SECRET: ${SERVICE_BASE64_64_AUTH}
       FALORB_API_URL: https://api.${FALORB_DOMAIN}
       FALORB_APP_URL: https://dashboard.${FALORB_DOMAIN}
@@ -221,7 +231,7 @@ services:
   # `web:3000` that did not exist. The two files disagreed about what production
   # was, which is also how the security headers configured in the Caddyfile came
   # to be believed present and were in fact never served. They are now set by
-  # the app itself (`apps/web/next.config.mjs` and `src/middleware.ts`), so they
+  # the app itself (`apps/web/next.config.mjs` and `src/proxy.ts`), so they
   # hold whichever proxy is in front.
   web:
     # Redundant with Dockerfile.web's own EXPOSE, but kept explicit: this is the

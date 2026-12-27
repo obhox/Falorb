@@ -1,5 +1,5 @@
 import type { ClickHouseClient } from "@clickhouse/client";
-import { compileFilters, type Filter } from "./filters";
+import { compileFilters, compileSessionCondition, type Condition, type Filter } from "./filters";
 
 /**
  * Shared plumbing for every query in this package.
@@ -25,9 +25,29 @@ export interface QueryScope {
   projectIds: number[];
   range: DateRange;
   filters?: Filter[];
+  /**
+   * Conditions on how a session *began* (channel, source, UTM, referrer).
+   * A matching session is kept whole. These cannot be ordinary `filters`:
+   * only a visit's first event carries the acquisition values, so filtering
+   * events on `channel` would discard every page after the landing page.
+   */
+  sessionFilters?: Condition[];
+  /** IANA zone that days, weeks and months are cut in. Defaults to UTC. */
+  timezone?: string;
   /** Bots are excluded by default; crawl traffic has its own report. */
   includeBots?: boolean;
 }
+
+/**
+ * Names one visit to one page, within `session_id` and `path`.
+ *
+ * A visit can report its exit several times, once per tab switch, each carrying
+ * the running total. Only the longest is the visit's duration. The tracker
+ * sends the visit's start as `pv`; for events from older copies it is recovered
+ * as "when this was sent, less how long it had been".
+ */
+export const VISIT_KEY = `if(props_num['pv'] > 0, props_num['pv'],
+  toFloat64(intDiv(toUnixTimestamp64Milli(timestamp) - duration_ms, 2000)))`;
 
 export interface BuiltQuery {
   sql: string;
@@ -75,6 +95,8 @@ export function scopeClause(scope: QueryScope, prefix = "f"): BuiltQuery {
     "timestamp < {to:DateTime64(3)}",
   ];
 
+  if (zoned(scope.timezone)) params.tz = scope.timezone;
+
   if (!scope.includeBots) parts.push("is_bot = 0");
 
   if (scope.filters?.length) {
@@ -83,7 +105,32 @@ export function scopeClause(scope: QueryScope, prefix = "f"): BuiltQuery {
     Object.assign(params, compiled.params);
   }
 
+  scope.sessionFilters?.forEach((condition, index) => {
+    const compiled = compileSessionCondition(condition, `${prefix}s${index}_`);
+    parts.push(`session_id IN (
+      SELECT session_id FROM ${EVENTS}
+      WHERE has({projectIds:Array(UInt32)}, project_id)
+        AND timestamp >= {from:DateTime64(3)}
+        AND timestamp < {to:DateTime64(3)}
+      GROUP BY session_id
+      HAVING ${compiled.sql}
+    )`);
+    Object.assign(params, compiled.params);
+  });
+
   return { sql: parts.join(" AND "), params };
+}
+
+export function zoned(timezone: string | undefined): boolean {
+  return Boolean(timezone) && timezone !== "UTC";
+}
+
+/**
+ * `column` as a wall clock in the caller's zone, for cutting into days. The
+ * zone is bound as `{tz}`, which `scopeClause` supplies.
+ */
+export function localTime(timezone: string | undefined, column = "timestamp"): string {
+  return zoned(timezone) ? `toTimeZone(${column}, {tz:String})` : column;
 }
 
 /** ClickHouse expression bucketing `timestamp` to the requested interval. */

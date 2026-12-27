@@ -26,11 +26,11 @@
 a.{$FALORB_DOMAIN} {
 	encode zstd gzip
 
-	# The tracker is immutable and versioned by deploy, so it is worth caching
-	# hard at the edge as well as in the browser.
-	@tracker path /t.js
+	# The snippet address never changes, so the cache is short: a new deploy
+	# reaches returning visitors within the hour.
+	@tracker path /t.js /h.js /s.js
 	header @tracker {
-		Cache-Control "public, max-age=31536000, immutable"
+		Cache-Control "public, max-age=3600, stale-while-revalidate=86400"
 		Access-Control-Allow-Origin "*"
 	}
 
@@ -59,7 +59,7 @@ dashboard.{$FALORB_DOMAIN} {
 	encode zstd gzip
 
 	# Only what Caddy uniquely owns. The security headers are set by the app
-	# itself now (apps/web/next.config.mjs and src/middleware.ts) so that they
+	# itself now (apps/web/next.config.mjs and src/proxy.ts) so that they
 	# survive a deployment that does not use this file — which the production
 	# stack does not. Setting them here too would silently override the app's,
 	# including the per-request CSP nonce.

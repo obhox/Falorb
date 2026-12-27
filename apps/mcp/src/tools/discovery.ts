@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { FILTERABLE_FIELDS, RANGE_DESCRIPTION, parseRange } from "@falorb/queries";
 import type { McpContext } from "../context";
-import { resolveProjects } from "../context";
+import { resolveProjects, zoneOf } from "../context";
 import { failure, num, table, text } from "../format";
 
 /**
@@ -61,7 +61,8 @@ export function registerDiscoveryTools(server: McpServer, ctx: () => McpContext)
       const { clickhouse, scope } = ctx();
       try {
         const projectIds = resolveProjects(scope, project);
-        const parsed = parseRange(range);
+        const timezone = zoneOf(scope, projectIds);
+        const parsed = parseRange(range, Date.now(), timezone);
 
         const result = await clickhouse.query({
           query: `
@@ -133,7 +134,8 @@ export function registerDiscoveryTools(server: McpServer, ctx: () => McpContext)
       const { clickhouse, scope } = ctx();
       try {
         const projectIds = resolveProjects(scope, project);
-        const parsed = parseRange(range);
+        const timezone = zoneOf(scope, projectIds);
+        const parsed = parseRange(range, Date.now(), timezone);
         const params: Record<string, unknown> = {
           projectIds,
           from: chTime(parsed.from),

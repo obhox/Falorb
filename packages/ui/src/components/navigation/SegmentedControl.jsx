@@ -5,7 +5,7 @@ import React from "react";
 /** Range / granularity switcher. Sliding glass thumb, never a hard jump. */
 export function SegmentedControl({ options = [], value, onChange, size = "md", fullWidth = false, style }) {
   const h = size === "sm" ? 26 : 32;
-  const i = Math.max(0, options.indexOf(value));
+  const i = options.indexOf(value);
   return (
     <div
       style={{
@@ -18,17 +18,20 @@ export function SegmentedControl({ options = [], value, onChange, size = "md", f
         boxShadow: "var(--edge-top)", ...style
       }}
     >
-      <span
-        style={{
-          position: "absolute", top: 2, bottom: 2,
-          left: `calc(${(i * 100) / options.length}% + 2px)`,
-          width: `calc(${100 / options.length}% - 4px)`,
-          borderRadius: "var(--radius-3)",
-          background: "var(--w-8)", border: "1px solid var(--w-8)",
-          backdropFilter: "var(--glass-blur)", WebkitBackdropFilter: "var(--glass-blur)",
-          transition: "left var(--dur-3) var(--ease-emphasis)"
-        }}
-      />
+      {/* No thumb when the value is none of the options. */}
+      {i >= 0 && (
+        <span
+          style={{
+            position: "absolute", top: 2, bottom: 2,
+            left: `calc(${(i * 100) / options.length}% + 2px)`,
+            width: `calc(${100 / options.length}% - 4px)`,
+            borderRadius: "var(--radius-3)",
+            background: "var(--w-8)", border: "1px solid var(--w-8)",
+            backdropFilter: "var(--glass-blur)", WebkitBackdropFilter: "var(--glass-blur)",
+            transition: "left var(--dur-3) var(--ease-emphasis)"
+          }}
+        />
+      )}
       {options.map((o) => {
         const on = o === value;
         return (

@@ -1,12 +1,15 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { wireBatchSchema } from "@falorb/core";
+import { parseUserAgent, wireBatchSchema } from "@falorb/core";
 import { EVENT_STREAM, loadConfig } from "./config";
 import { decodeBatch } from "./decode";
 import { clientIp, geoSources, initGeo, resolveGeo } from "./geo";
 import { hashIp } from "./identity";
-import { createDatabase, schema } from "@falorb/db";
+import { createClickHouse, createDatabase, schema } from "@falorb/db";
+import { MAX_REPLAY_BYTES, parseReplayBatch, toReplayRow } from "./replay";
 import { ProjectCache, originAllowed, type CachedProject } from "./projects";
 import { evaluateConsent, shouldRecordConsent } from "./consent";
 import { EventStream } from "./stream";
@@ -25,12 +28,27 @@ const consentLog = createDatabase(config.databaseUrl);
 const stream = new EventStream(config.redisUrl);
 const geoReady = await initGeo(config.maxmindPath);
 
-let trackerBundle: string | null = null;
-try {
-  trackerBundle = readFileSync(config.trackerPath, "utf8");
-} catch {
-  console.warn(`[tracker] bundle not found at ${config.trackerPath} — run \`pnpm build\``);
+const TRACKER_CACHE = "public, max-age=3600, stale-while-revalidate=86400";
+
+/** A script read once at start-up, with the tag a browser revalidates against. */
+function loadScript(path: string) {
+  try {
+    const body = readFileSync(path, "utf8");
+    return { body, etag: `"${createHash("sha256").update(body).digest("hex").slice(0, 16)}"` };
+  } catch {
+    console.warn(`[tracker] bundle not found at ${path} — run \`pnpm build\``);
+    return null;
+  }
 }
+
+const tracker = loadScript(config.trackerPath);
+/** Opt-in click recording for heatmaps, built beside the tracker. */
+const heatmapScript = loadScript(join(dirname(config.trackerPath), "h.js"));
+/** Opt-in session recorder. */
+const replayScript = loadScript(join(dirname(config.trackerPath), "s.js"));
+
+/** Recordings skip the event stream: they are large, and nothing else reads them. */
+const clickhouse = createClickHouse();
 
 const app = new Hono();
 
@@ -38,8 +56,9 @@ const app = new Hono();
 // so it must accept any origin. Per-project authorisation is enforced against
 // the project's configured domains inside the handler, which is the check that
 // actually matters. Credentials are never accepted.
-app.use(
-  "/e",
+app.on(
+  ["POST", "OPTIONS"],
+  ["/e", "/r"],
   cors({
     origin: (o) => o ?? "*",
     allowMethods: ["POST", "OPTIONS"],
@@ -63,7 +82,7 @@ app.get("/health", async (c) => {
       // different reasons and are fixed differently.
       geo: sources.database || sources.header,
       geoSource: sources.database ? "database" : sources.header ? "header" : "none",
-      tracker: trackerBundle !== null,
+      tracker: tracker !== null,
     },
     redisOk ? 200 : 503,
   );
@@ -72,19 +91,29 @@ app.get("/health", async (c) => {
 /**
  * Serve the tracker.
  *
- * Immutable + one year: the filename is versioned by deploy, and a browser
- * re-fetching this on every pageview would defeat the point of keeping it
- * small. Old cached copies stay valid because the wire format only ever gains
- * optional fields.
+ * The snippet on a customer's site names one address for ever, so this cannot
+ * be cached as immutable: returning visitors would keep an old tracker for as
+ * long as the header said. Cached for an hour, then revalidated against the
+ * ETag, which costs a 304 and no body until the bundle actually changes.
  */
-app.get("/t.js", (c) => {
-  if (!trackerBundle) return c.text("// falorb: tracker bundle unavailable", 503);
-  return c.body(trackerBundle, 200, {
-    "Content-Type": "application/javascript; charset=utf-8",
-    "Cache-Control": "public, max-age=31536000, immutable",
-    "Access-Control-Allow-Origin": "*",
+for (const [route, script] of [
+  ["/t.js", tracker],
+  ["/h.js", heatmapScript],
+  ["/s.js", replayScript],
+] as const) {
+  app.get(route, (c) => {
+    if (!script) return c.text("// falorb: script unavailable", 503);
+    const headers = {
+      "Content-Type": "application/javascript; charset=utf-8",
+      "Cache-Control": TRACKER_CACHE,
+      "Access-Control-Allow-Origin": "*",
+      ETag: script.etag,
+    };
+    // A compressing proxy may hand the tag back weakened, as W/"...".
+    if (c.req.header("if-none-match")?.includes(script.etag)) return c.body(null, 304, headers);
+    return c.body(script.body, 200, headers);
   });
-});
+}
 
 app.post("/e", async (c) => {
   // Parsed manually: the tracker sends Content-Type text/plain so the request
@@ -105,7 +134,10 @@ app.post("/e", async (c) => {
     projects.markMissing(batch.k);
     return c.body(null, 404);
   }
-  if (!originAllowed(project, c.req.header("origin") ?? null)) return c.body(null, 403);
+  const origin = c.req.header("origin") ?? null;
+  if (!originAllowed(project, origin)) return c.body(null, 403);
+  // Browsers always send Origin on a cross-origin POST; servers do not.
+  const serverSide = origin === null;
 
   // Consent is enforced here, before any enrichment or storage. Under opt-in a
   // batch without explicit consent is discarded outright — 204 rather than an
@@ -139,7 +171,8 @@ app.post("/e", async (c) => {
     userAgent: c.req.header("user-agent") ?? "",
     ip,
     // Database first, edge header as the fallback — see resolveGeo.
-    geo: resolveGeo(ip, c.req.raw.headers),
+    geo: serverSide ? resolveGeo("", new Headers()) : resolveGeo(ip, c.req.raw.headers),
+    serverSide,
     saltSecret: config.saltSecret,
     receivedAt,
   });
@@ -152,6 +185,57 @@ app.post("/e", async (c) => {
     console.error("[ingest] publish failed:", String(error));
     return c.body(null, 202);
   }
+
+  return c.body(null, 204);
+});
+
+app.post("/r", async (c) => {
+  if (Number(c.req.header("content-length") ?? 0) > MAX_REPLAY_BYTES) return c.body(null, 413);
+  const text = await c.req.text();
+  if (text.length > MAX_REPLAY_BYTES) return c.body(null, 413);
+  let payload: unknown;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    return c.body(null, 400);
+  }
+  const batch = parseReplayBatch(payload);
+  if (!batch) return c.body(null, 422);
+
+  const project = await projects.get(batch.k);
+  if (!project || project.archived) {
+    projects.markMissing(batch.k);
+    return c.body(null, 404);
+  }
+  // Only a browser can record a session, so the server-side allowance for
+  // requests with no Origin does not apply here.
+  const origin = c.req.header("origin") ?? null;
+  if (!origin || !originAllowed(project, origin)) return c.body(null, 403);
+  if (!evaluateConsent(project, batch as unknown as Parameters<typeof evaluateConsent>[1]).accept) {
+    return c.body(null, 204);
+  }
+
+  const device = parseUserAgent(c.req.header("user-agent") ?? "");
+  if (device.isBot) return c.body(null, 204);
+
+  const ip = clientIp(c.req.raw.headers);
+  const receivedAt = Date.now();
+  const key = ip ? hashIp(ip, project.id, config.saltSecret, new Date(receivedAt)) : "";
+  if (!(await stream.allow(key && `replay:${key}`, config.rateLimitPerIp))) return c.body(null, 429);
+  if (!(await stream.allowProject(project.id, config.rateLimitPerProject))) {
+    return c.body(null, 429);
+  }
+
+  const row = toReplayRow(batch, {
+    project,
+    device,
+    country: resolveGeo(ip, c.req.raw.headers).country,
+    receivedAt,
+  });
+  // Not awaited: the insert is buffered server-side and must not hold the page.
+  void clickhouse
+    .insert({ table: "replay_chunks", values: [row], format: "JSONEachRow" })
+    .catch((error) => console.error("[replay] insert failed:", String(error)));
 
   return c.body(null, 204);
 });

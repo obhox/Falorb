@@ -6,6 +6,7 @@ import { GranularityPicker } from "@/components/GranularityPicker";
 import { BreakdownCard } from "@/components/BreakdownCard";
 import { Empty } from "@/components/Empty";
 import { num, pct, shortDate } from "@/lib/format";
+import { safeTimeZone } from "@/lib/time";
 import { one, resolveRange, type SearchParams } from "@/lib/range";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +34,7 @@ export default async function RetentionPage({
     range: one(search, "range"),
     from: one(search, "from"),
     to: one(search, "to"),
-  });
+  }, Date.now(), safeTimeZone(project.timezone));
 
   const granularity = asGranularity(one(search, "by"), resolved.interval);
   const options = {

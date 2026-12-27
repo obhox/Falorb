@@ -200,8 +200,10 @@ export function buildFunnelDropoffs(
           argMax(e.device_type, e.timestamp) AS device_type,
           count()                          AS events
       FROM levels AS l
-      INNER JOIN ${EVENTS} AS e ON e.person_id = l.person_id
-      WHERE l.level = {atStep:UInt8} AND ${scope.sql}
+      -- Scoped inside the join: the aliases above reuse column names, which
+      -- would otherwise be read back by a filter in the outer WHERE.
+      INNER JOIN (SELECT * FROM ${EVENTS} WHERE ${scope.sql}) AS e ON e.person_id = l.person_id
+      WHERE l.level = {atStep:UInt8}
       GROUP BY l.person_id, l.level
       ORDER BY last_seen DESC
       LIMIT {limit:UInt32}

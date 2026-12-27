@@ -9,6 +9,7 @@ import { PropertyRow } from "@/components/PropertyRow";
 import { StatStrip } from "@/components/StatStrip";
 import { Empty } from "@/components/Empty";
 import { delta, duration, num } from "@/lib/format";
+import { safeTimeZone } from "@/lib/time";
 import { one, resolveRange, type SearchParams } from "@/lib/range";
 
 export const metadata: Metadata = { title: "All properties" };
@@ -38,10 +39,13 @@ export default async function OverviewPage({
   if (session.projects.length === 0) return <NoProjects />;
 
   const projectIds = session.projects.map((p) => p.id);
+  const timezones = Object.fromEntries(
+    session.projects.map((p) => [p.id, safeTimeZone(p.timezone)]),
+  );
 
   const [rows, sparklines, current, previous] = await Promise.all([
-    portfolioOverview({ projectIds, range: resolved.range }),
-    portfolioSparklines({ projectIds, range: resolved.range }),
+    portfolioOverview({ projectIds, range: resolved.range, timezones }),
+    portfolioSparklines({ projectIds, range: resolved.range, timezones }),
     totals({ projectIds, range: resolved.range }),
     totals({ projectIds, range: resolved.previous }),
   ]);

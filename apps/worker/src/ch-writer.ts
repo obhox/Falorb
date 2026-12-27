@@ -1,7 +1,7 @@
 import type { ClickHouseClient } from "@clickhouse/client";
 import type Redis from "ioredis";
 import type { FalorbEvent } from "@falorb/core";
-import { toEventRow } from "@falorb/db";
+import { toClickRow, toEventRow } from "@falorb/db";
 
 export const EVENT_STREAM = "falorb:events";
 export const CONSUMER_GROUP = "ch-writer";
@@ -127,10 +127,21 @@ export class ChWriter {
     this.buffer = [];
     this.pendingIds = [];
 
-    if (events.length) {
+    // Heatmap clicks have their own table; see migration 005.
+    const clicks = events.filter((e) => e.name === "$click");
+    const rest = events.filter((e) => e.name !== "$click");
+
+    if (rest.length) {
       await this.clickhouse.insert({
         table: "events",
-        values: events.map(toEventRow),
+        values: rest.map(toEventRow),
+        format: "JSONEachRow",
+      });
+    }
+    if (clicks.length) {
+      await this.clickhouse.insert({
+        table: "clicks",
+        values: clicks.map(toClickRow),
         format: "JSONEachRow",
       });
     }

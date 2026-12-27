@@ -178,8 +178,9 @@ export class Falorb {
     const body = JSON.stringify({
       k: this.options.projectKey,
       d: deviceId,
-      // Server events are not browser sessions; one synthetic session per
-      // device keeps them from fragmenting session counts.
+      // Server events are not browser sessions. The collector splits this id
+      // into half-hour windows, so one user's events do not pile into a single
+      // endless session.
       s: `srv_${deviceId}`,
       i: identity.userId,
       v: "node-1",

@@ -16,6 +16,6 @@
     "@rrweb/record": "2.4.2",
     "esbuild": "^0.25.12",
     "typescript": "^5.7.3",
-    "vitest": "^3.0.5"
+    "vitest": "^4.1.12"
   }
 }

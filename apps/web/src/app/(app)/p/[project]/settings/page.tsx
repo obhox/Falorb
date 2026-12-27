@@ -67,18 +67,9 @@ export default async function ProjectSettingsPage({
       >
         <div style={{ display: "grid", gap: "var(--space-7)" }}>
           <CopyField value={snippet} />
-          <CopyField
-            label="Optional: heatmaps (add after the tracker)"
-            value={`<script defer src="${ingest}/h.js"></script>`}
-          />
-          <CopyField
-            label="Optional: session replay (add after the tracker)"
-            value={`<script defer src="${ingest}/s.js" data-sample="1"></script>`}
-          />
           <p style={{ fontSize: "var(--size-micro)", color: "var(--text-muted)", maxWidth: "66ch" }}>
-            Replay records what visitors see. Form fields are masked, and email addresses and long
-            numbers are removed, but other text on the page is kept: mark private parts with
-            data-falorb-mask or data-falorb-block, and say so in your privacy notice.
+            This is the only tag a site needs. Heatmaps and session replay come through it too:
+            switch them on under “Heatmaps and replay” below.
           </p>
           <CopyField label="Public key" value={project.publicKey} />
           <p style={{ fontSize: "var(--size-micro)", color: "var(--text-muted)", maxWidth: "66ch" }}>
@@ -118,6 +109,11 @@ export default async function ProjectSettingsPage({
           cookieless: project.cookieless === 1,
           retentionDays: project.retentionDays,
           serverSide: (project.settings as { serverSide?: unknown })?.serverSide === true,
+          heatmaps: (project.settings as { heatmaps?: unknown })?.heatmaps === true,
+          replay: (project.settings as { replay?: unknown })?.replay === true,
+          replayPercent: Math.round(
+            ((project.settings as { replaySample?: number })?.replaySample ?? 1) * 100,
+          ),
         }}
         canEdit={can.manageProject(session.workspace.role)}
       />

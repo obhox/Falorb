@@ -6,6 +6,7 @@ import { cors } from "hono/cors";
 import { parseUserAgent, wireBatchSchema } from "@falorb/core";
 import { EVENT_STREAM, loadConfig } from "./config";
 import { decodeBatch } from "./decode";
+import { extrasScript } from "./extras";
 import { clientIp, geoSources, initGeo, resolveGeo } from "./geo";
 import { hashIp } from "./identity";
 import { createClickHouse, createDatabase, schema } from "@falorb/db";
@@ -42,9 +43,9 @@ function loadScript(path: string) {
 }
 
 const tracker = loadScript(config.trackerPath);
-/** Opt-in click recording for heatmaps, built beside the tracker. */
+/** Click recording for heatmaps, built beside the tracker. */
 const heatmapScript = loadScript(join(dirname(config.trackerPath), "h.js"));
-/** Opt-in session recorder. */
+/** Session recorder. */
 const replayScript = loadScript(join(dirname(config.trackerPath), "s.js"));
 
 /** Recordings skip the event stream: they are large, and nothing else reads them. */
@@ -114,6 +115,31 @@ for (const [route, script] of [
     return c.body(script.body, 200, headers);
   });
 }
+
+/**
+ * The recorders a property has switched on, asked for by the tracker itself.
+ *
+ * No `.js` in the address and a short cache, so that turning replay off takes
+ * effect within minutes: a CDN caches by extension and may lengthen the time.
+ */
+app.get("/x", async (c) => {
+  const key = c.req.query("k") ?? "";
+  const project = key ? await projects.get(key) : null;
+  if (key && !project) projects.markMissing(key);
+  const script = extrasScript(
+    project && !project.archived ? project.settings : null,
+    heatmapScript,
+    replayScript,
+  );
+  const headers = {
+    "Content-Type": "application/javascript; charset=utf-8",
+    "Cache-Control": "public, max-age=300",
+    "Access-Control-Allow-Origin": "*",
+    ETag: script.etag,
+  };
+  if (c.req.header("if-none-match")?.includes(script.etag)) return c.body(null, 304, headers);
+  return c.body(script.body, 200, headers);
+});
 
 app.post("/e", async (c) => {
   // Parsed manually: the tracker sends Content-Type text/plain so the request

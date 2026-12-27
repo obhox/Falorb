@@ -2,12 +2,23 @@
  * Click positions for heatmaps.
  *
  * A separate file so that the tracker every site loads stays within its size
- * budget, and so that nothing is recorded unless a site adds this second tag.
+ * budget, and so that nothing is recorded unless the property turns heatmaps on
+ * (the tracker then loads this) or a site adds this file as a second tag.
  * It sends through `falorb.track`, which means consent, Do Not Track and
  * masking apply exactly as they do to every other event.
  */
 (() => {
-  const w = window as Window & { falorb?: (method: string, ...args: unknown[]) => void };
+  const w = window as Window & {
+    falorb?: (method: string, ...args: unknown[]) => void;
+    falorbHeatmap?: 1;
+  };
+
+  // A site may still carry the older tag as well: record each click once.
+  const me = document.currentScript as HTMLScriptElement | null;
+  const manual = me?.src && new URL("/h.js", me.src).href;
+  if (w.falorbHeatmap) return;
+  if (me?.src.includes("/x?") && document.querySelector(`script[src^="${manual}"]`)) return;
+  w.falorbHeatmap = 1;
 
   addEventListener(
     "click",

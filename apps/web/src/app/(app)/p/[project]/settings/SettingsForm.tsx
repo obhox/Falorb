@@ -37,6 +37,10 @@ export interface ProjectSettings {
   cookieless: boolean;
   retentionDays: number;
   serverSide: boolean;
+  heatmaps: boolean;
+  replay: boolean;
+  /** Share of sessions recorded, 1 to 100. */
+  replayPercent: number;
 }
 
 export function SettingsForm({
@@ -56,6 +60,9 @@ export function SettingsForm({
   const [consent, setConsent] = useState(project.consentMode);
   const [cookieless, setCookieless] = useState(project.cookieless);
   const [serverSide, setServerSide] = useState(project.serverSide);
+  const [heatmaps, setHeatmaps] = useState(project.heatmaps);
+  const [replay, setReplay] = useState(project.replay);
+  const [replayPercent, setReplayPercent] = useState(String(project.replayPercent));
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -69,6 +76,9 @@ export function SettingsForm({
     data.set("consent_mode", consent);
     if (cookieless) data.set("cookieless", "on");
     if (serverSide) data.set("server_side", "on");
+    if (heatmaps) data.set("heatmaps", "on");
+    if (replay) data.set("replay", "on");
+    data.set("replay_percent", replayPercent);
 
     // The action returns its own "Saved", which `run` shows in preference to
     // any fallback here.
@@ -136,6 +146,44 @@ export function SettingsForm({
               fingerprinting.
             </span>
           </div>
+        </div>
+      </Card>
+
+      <Card title="Heatmaps and replay" subtitle="Both off until you turn them on. No extra tag.">
+        <div style={{ display: "grid", gap: "var(--space-7)" }}>
+          <div style={{ display: "grid", gap: 6 }}>
+            <Switch checked={heatmaps} onChange={setHeatmaps} label="Click heatmaps" />
+            <span style={{ fontSize: "var(--size-micro)", color: "var(--text-muted)" }}>
+              Records where visitors click on each page.
+            </span>
+          </div>
+
+          <div style={{ display: "grid", gap: 6 }}>
+            <Switch checked={replay} onChange={setReplay} label="Session replay" />
+            <span style={{ fontSize: "var(--size-micro)", color: "var(--text-muted)" }}>
+              Replay records what visitors see. Form fields are masked, and email addresses and long
+              numbers are removed, but other text on the page is kept: mark private parts with
+              data-falorb-mask or data-falorb-block, and say so in your privacy notice. Recordings
+              are kept for 30 days.
+            </span>
+          </div>
+
+          {replay && (
+            <Input
+              label="Sessions to record"
+              value={replayPercent}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setReplayPercent(e.target.value)}
+              mono
+              suffix="%"
+              hint="A session is recorded whole or not at all."
+            />
+          )}
+
+          <span style={{ fontSize: "var(--size-micro)", color: "var(--text-muted)" }}>
+            A change reaches visitors within a few minutes. A site that already has the separate
+            h.js or s.js tag keeps recording through it whatever these say: remove the tag to
+            control it from here.
+          </span>
         </div>
       </Card>
 

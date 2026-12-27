@@ -350,7 +350,12 @@ and the Postgres dump still runs.
 4. Sites that send events from a server need **Accept server-side events**
    turned on under the property's settings.
 
-Session replay is off until a site adds `/s.js` after the tracker. It records
+A site needs only the `t.js` tag. Heatmaps and session replay are switched on
+per property under Settings, and the tracker loads them from `/x`. Sites with
+the older `/h.js` or `/s.js` tags keep working. After deploying, purge `/t.js`,
+`/h.js` and `/s.js` from any CDN in front of the collector.
+
+Session replay is off until it is switched on. It records
 page text, so tell visitors and mark private parts with `data-falorb-mask` or
 `data-falorb-block`. Images and fonts from the recorded site do not load in
 playback.

@@ -739,7 +739,7 @@ const VERSION = "1";
   page();
 
   // Heatmaps and replay come through this one tag: the collector answers with
-  // whichever the property has switched on, which is usually nothing.
+  // whichever the property has not switched off.
   const extra = d.createElement("script");
   extra.src = host + "/x?k=" + projectKey;
   script.after(extra);

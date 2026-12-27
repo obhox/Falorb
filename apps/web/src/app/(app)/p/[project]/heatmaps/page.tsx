@@ -63,7 +63,7 @@ export default async function HeatmapsPage({
         <Empty
           icon="inbox"
           title="No clicks recorded"
-          body="Heatmaps are off until you turn them on under Settings. No extra tag is needed."
+          body="No clicks recorded yet. Heatmaps are on unless turned off under Settings, and need no extra tag."
         />
       ) : (
         <>

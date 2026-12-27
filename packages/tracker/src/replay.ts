@@ -1,8 +1,8 @@
 /**
  * Session replay recorder.
  *
- * A separate, opt-in file: nothing is recorded unless the property turns replay
- * on (the tracker then loads this) or a site adds this file as a second tag. It
+ * A separate file: the tracker loads it unless the property has turned replay
+ * off, and a site may still add it as a second tag. It
  * adds next to nothing to the tracker itself; it reads the same storage
  * the tracker writes, so a recording belongs to the same visitor and session,
  * and it stays quiet whenever the tracker would.

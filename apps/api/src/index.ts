@@ -503,17 +503,20 @@ app.get("/api/projects/:publicKey/disclosure", async (c) => {
     );
   }
 
-  // Replay is switched on by the site's own markup, so having recordings is how
-  // we know. If ClickHouse cannot be asked, the rest of the text still serves.
+  // Replay is on unless the property turned it off. A site may still record
+  // through its own s.js tag after that, so existing recordings count too. If
+  // ClickHouse cannot be asked, the rest of the text still serves.
   replayStore ??= createClickHouse();
-  const sessionReplay = await replayStore
-    .query({
-      query: "SELECT 1 FROM replay_chunks WHERE project_id = {id:UInt32} LIMIT 1",
-      query_params: { id: project.id },
-      format: "JSONEachRow",
-    })
-    .then(async (result) => (await result.json()).length > 0)
-    .catch(() => false);
+  const sessionReplay =
+    (project.settings as { replay?: unknown } | null)?.replay !== false ||
+    (await replayStore
+      .query({
+        query: "SELECT 1 FROM replay_chunks WHERE project_id = {id:UInt32} LIMIT 1",
+        query_params: { id: project.id },
+        format: "JSONEachRow",
+      })
+      .then(async (result) => (await result.json()).length > 0)
+      .catch(() => false));
 
   const markdown = generateDisclosure({
     sessionReplay,

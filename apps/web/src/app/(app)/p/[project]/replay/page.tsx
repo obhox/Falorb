@@ -46,7 +46,7 @@ export default async function ReplayPage({
         <Empty
           icon="inbox"
           title="No recordings in this range"
-          body="Session replay is off until you turn it on under Settings. No extra tag is needed. Recordings are kept for 30 days."
+          body="No recordings yet. Replay is on unless turned off under Settings, and needs no extra tag. Recordings are kept for 30 days."
         />
       </PageBody>
     );

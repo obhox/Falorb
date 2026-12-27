@@ -2,8 +2,8 @@
  * Click positions for heatmaps.
  *
  * A separate file so that the tracker every site loads stays within its size
- * budget, and so that nothing is recorded unless the property turns heatmaps on
- * (the tracker then loads this) or a site adds this file as a second tag.
+ * budget. The tracker loads this unless the property has turned heatmaps off; a
+ * site may also add it as a second tag.
  * It sends through `falorb.track`, which means consent, Do Not Track and
  * masking apply exactly as they do to every other event.
  */

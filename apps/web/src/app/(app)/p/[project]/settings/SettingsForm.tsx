@@ -149,7 +149,7 @@ export function SettingsForm({
         </div>
       </Card>
 
-      <Card title="Heatmaps and replay" subtitle="Both off until you turn them on. No extra tag.">
+      <Card title="Heatmaps and replay" subtitle="Both on unless you turn them off. No extra tag.">
         <div style={{ display: "grid", gap: "var(--space-7)" }}>
           <div style={{ display: "grid", gap: 6 }}>
             <Switch checked={heatmaps} onChange={setHeatmaps} label="Click heatmaps" />

@@ -26,7 +26,7 @@ export interface DisclosureInput {
   /** Other properties data may be unified with, when identity is org-scoped. */
   siblingDomains?: string[];
   companyEnrichment?: boolean;
-  /** The site loads the session recorder. */
+  /** Session replay is on for the site. */
   sessionReplay?: boolean;
 }
 

@@ -5,23 +5,33 @@ const heatmap = { body: "HEATMAP()", etag: '"h"' };
 const replay = { body: "REPLAY()", etag: '"s"' };
 
 describe("extrasScript", () => {
-  it("sends nothing unless a switch is on", () => {
-    for (const settings of [null, {}, { heatmaps: "yes", replay: 1 }]) {
-      expect(extrasScript(settings, heatmap, replay).body).toBe("");
+  it("sends both until a property switches them off", () => {
+    for (const settings of [null, {}, { serverSide: true }]) {
+      const body = extrasScript({ settings }, heatmap, replay).body;
+      expect(body).toContain("HEATMAP()");
+      expect(body).toContain("REPLAY()");
     }
+    expect(extrasScript({ settings: { heatmaps: false, replay: false } }, heatmap, replay).body).toBe(
+      "",
+    );
+  });
+
+  it("sends nothing for an unknown or archived property", () => {
+    expect(extrasScript(null, heatmap, replay).body).toBe("");
   });
 
   it("sends only what is switched on", () => {
-    expect(extrasScript({ heatmaps: true }, heatmap, replay).body).toBe("HEATMAP()");
-    const body = extrasScript({ replay: true, replaySample: 0.25 }, heatmap, replay).body;
+    expect(extrasScript({ settings: { replay: false } }, heatmap, replay).body).toBe("HEATMAP()");
+    const settings = { heatmaps: false, replaySample: 0.25 };
+    const body = extrasScript({ settings }, heatmap, replay).body;
     expect(body).toContain("window.falorbReplaySample=0.25;");
     expect(body).toContain("REPLAY()");
     expect(body).not.toContain("HEATMAP()");
   });
 
   it("changes its tag when the settings change", () => {
-    const a = extrasScript({ replay: true, replaySample: 0.5 }, heatmap, replay);
-    const b = extrasScript({ replay: true, replaySample: 0.6 }, heatmap, replay);
+    const a = extrasScript({ settings: { replaySample: 0.5 } }, heatmap, replay);
+    const b = extrasScript({ settings: { replaySample: 0.6 } }, heatmap, replay);
     expect(a.etag).not.toBe(b.etag);
   });
 

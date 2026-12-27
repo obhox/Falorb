@@ -1,8 +1,9 @@
 /**
  * Session replay recorder.
  *
- * A separate, opt-in file: nothing is recorded unless a site adds this tag after
- * the tracker. It adds nothing to the tracker itself; it reads the same storage
+ * A separate, opt-in file: nothing is recorded unless the property turns replay
+ * on (the tracker then loads this) or a site adds this file as a second tag. It
+ * adds next to nothing to the tracker itself; it reads the same storage
  * the tracker writes, so a recording belongs to the same visitor and session,
  * and it stays quiet whenever the tracker would.
  *
@@ -17,6 +18,15 @@ import { record } from "@rrweb/record";
   const me = document.currentScript as HTMLScriptElement | null;
   const tag = document.querySelector<HTMLScriptElement>("script[data-project]");
   if (!tag) return;
+
+  // A site may still carry the older tag as well. It wins, with its own sample
+  // rate, so that a session is never recorded twice.
+  const w = window as Window & { falorbReplay?: 1; falorbReplaySample?: number };
+  const manual = me?.src && new URL("/s.js", me.src).href;
+  if (w.falorbReplay) return;
+  if (me?.src.includes("/x?") && document.querySelector(`script[src^="${manual}"]`)) return;
+  w.falorbReplay = 1;
+
   const cfg = tag.dataset;
 
   const signals = navigator as Navigator & { globalPrivacyControl?: boolean };
@@ -48,7 +58,7 @@ import { record } from "@rrweb/record";
   };
 
   /** Share of sessions to record, from 0 to 1. A session is kept or dropped whole. */
-  const rate = Number(me?.dataset.sample ?? 1);
+  const rate = Number(me?.dataset.sample ?? w.falorbReplaySample ?? 1);
   const sampled = (id: string) => {
     let hash = 0;
     for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;

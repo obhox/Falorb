@@ -46,7 +46,7 @@ export default async function ReplayPage({
         <Empty
           icon="inbox"
           title="No recordings in this range"
-          body="Session replay is opt-in: add the s.js script tag shown under Settings, after the tracker. Recordings are kept for 30 days."
+          body="Session replay is off until you turn it on under Settings. No extra tag is needed. Recordings are kept for 30 days."
         />
       </PageBody>
     );

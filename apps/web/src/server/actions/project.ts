@@ -58,6 +58,15 @@ export async function updateProjectSettings(
     return { ok: false, message: `"${timezone}" is not a time zone. Try a name like Europe/London.` };
   }
   const serverSide = formData.get("server_side") === "on";
+  const heatmaps = formData.get("heatmaps") === "on";
+  const replay = formData.get("replay") === "on";
+  // Only checked while replay is on: the field is hidden otherwise.
+  const replayPercent = Number(formData.get("replay_percent") ?? 100);
+  const validPercent =
+    Number.isInteger(replayPercent) && replayPercent >= 1 && replayPercent <= 100;
+  if (replay && !validPercent) {
+    return { ok: false, message: "Record a whole percentage of sessions, from 1 to 100." };
+  }
   const identityScope = asEnum(formData.get("identity_scope"), ["project", "org"] as const, "org");
   const consentMode = asEnum(
     formData.get("consent_mode"),
@@ -77,7 +86,12 @@ export async function updateProjectSettings(
       cookieless,
       retentionDays,
       // Merged, not replaced: masking rules live in the same column.
-      settings: sql`${schema.projects.settings} || ${JSON.stringify({ serverSide })}::jsonb`,
+      settings: sql`${schema.projects.settings} || ${JSON.stringify({
+        serverSide,
+        heatmaps,
+        replay,
+        replaySample: validPercent ? replayPercent / 100 : 1,
+      })}::jsonb`,
       updatedAt: new Date(),
     })
     .where(

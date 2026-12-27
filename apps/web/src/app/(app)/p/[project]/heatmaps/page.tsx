@@ -63,7 +63,7 @@ export default async function HeatmapsPage({
         <Empty
           icon="inbox"
           title="No clicks recorded"
-          body="Heatmaps are opt-in: add the h.js script tag shown under Settings, after the tracker."
+          body="Heatmaps are off until you turn them on under Settings. No extra tag is needed."
         />
       ) : (
         <>

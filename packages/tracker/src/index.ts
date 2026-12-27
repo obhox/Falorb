@@ -94,7 +94,7 @@ const VERSION = "1";
       (nav as unknown as { doNotTrack?: string }).doNotTrack ??
       (w as unknown as { doNotTrack?: string }).doNotTrack;
     const gpc = (nav as unknown as { globalPrivacyControl?: boolean }).globalPrivacyControl;
-    if (dnt === "1" || dnt === "yes" || gpc === true) return;
+    if (dnt == "1" || dnt == "yes" || gpc) return;
   }
 
   // --- state ---------------------------------------------------------------
@@ -272,7 +272,7 @@ const VERSION = "1";
   function enqueue(e: WireEvent): boolean {
     if (consentGranted) {
       queue.push(e);
-      if (queue.length >= 10) {
+      if (queue.length > 9) {
         flush();
       } else if (!flushTimer) {
         flushTimer = setTimeout(flush, 2000);
@@ -414,7 +414,7 @@ const VERSION = "1";
 
   function consent(granted: boolean): void {
     consentGranted = granted;
-    store(CONSENT_KEY, granted ? "1" : "0");
+    store(CONSENT_KEY, +granted + "");
     if (granted) {
       page();
       flush();
@@ -472,7 +472,7 @@ const VERSION = "1";
           const a = t.closest("a") as HTMLAnchorElement | null;
           if (a && a.href) {
             decorate(a);
-            const url = new URL(a.href, location.href);
+            const url = new URL(a.href);
             const external = url.hostname !== location.hostname;
             if (/\.(pdf|zip|dmg|exe|csv|xlsx?|docx?|pptx?|mp4|mp3)$/i.test(url.pathname)) {
               track("$download", { href: a.href, text: labelOf(a) });
@@ -530,9 +530,9 @@ const VERSION = "1";
           try {
             const el = d.documentElement;
             const total = el.scrollHeight - el.clientHeight;
-            if (total <= 0) return;
+            if (total < 1) return;
             const pct = Math.min(100, Math.round((w.scrollY / total) * 100));
-            if (pct > maxScroll) maxScroll = pct;
+            maxScroll = Math.max(maxScroll, pct);
           } catch {
             /* ignore */
           }
@@ -566,7 +566,7 @@ const VERSION = "1";
 
     const observe = (type: string, cb: (e: PerformanceEntry) => void) => {
       try {
-        const po = new PerformanceObserver((list) => list.getEntries().forEach(cb));
+        const po = new PerformanceObserver((list) => list.getEntries().map(cb));
         po.observe({ type, buffered: true } as PerformanceObserverInit);
       } catch {
         /* unsupported entry type */
@@ -603,7 +603,7 @@ const VERSION = "1";
 
     // Reported alongside the exit beacon so it costs no extra request.
     reportVitals = () => {
-      if (Object.keys(v).length) track("$web_vitals", v);
+      for (const k in v) return track("$web_vitals", v);
     };
   }
 
@@ -685,7 +685,7 @@ const VERSION = "1";
   // unload/beforeunload entirely, which would silently lose every exit event
   // and with it all drop-off data.
   d.addEventListener("visibilitychange", () => {
-    if (d.visibilityState === "hidden") {
+    if (d.hidden) {
       if (reportVitals) {
         reportVitals();
         reportVitals = undefined;
@@ -727,8 +727,8 @@ const VERSION = "1";
   if (pending) {
     for (let i = 0; i < pending.length; i++) {
       try {
-        const call = pending[i] as unknown as unknown[];
-        api(String(call[0]), ...Array.prototype.slice.call(call, 1));
+        // An `arguments` object or an array: either spreads.
+        (api as (...args: unknown[]) => void)(...(pending[i] as unknown as unknown[]));
       } catch {
         /* skip a malformed queued call */
       }
@@ -737,4 +737,10 @@ const VERSION = "1";
 
   if (autoCapture) autoInit();
   page();
+
+  // Heatmaps and replay come through this one tag: the collector answers with
+  // whichever the property has switched on, which is usually nothing.
+  const extra = d.createElement("script");
+  extra.src = host + "/x?k=" + projectKey;
+  script.after(extra);
 })();

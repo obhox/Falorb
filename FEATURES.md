@@ -59,8 +59,8 @@ see *Backend surface not yet in the dashboard*. Verification commands are in
 | ✅ | Cookieless mode | Session-scoped id, no persistence |
 | ✅ | Size gate in CI | `pnpm --filter @falorb/tracker size` |
 | ✅ | Dead-click detection | Detected by consequence: a click on something interactive where neither the URL nor the DOM changed within 500ms |
-| ✅ | Click heatmaps | Opt-in second script, `/h.js`; clicks are stored apart from events |
-| ✅ | Session replay | Opt-in `/s.js`; form fields masked, sampled with `data-sample`, kept 30 days at most |
+| ✅ | Click heatmaps | Off until switched on in Settings; the tracker tag loads it. Clicks are stored apart from events |
+| ✅ | Session replay | Off until switched on in Settings; form fields masked, sample rate set there, kept 30 days at most |
 
 ## 3. Ingest — `apps/ingest`
 

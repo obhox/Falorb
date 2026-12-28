@@ -45,6 +45,7 @@
     --text-muted: #737373;
     --text-inverse: #ffffff;
     --text-accent: #0e7490;
+    --text-on-selected: #155e75;
     --text-link: #0e7490;
     --text-link-hover: #155e75;
 
@@ -141,6 +142,7 @@
   --text-muted: #737373;
   --text-inverse: #ffffff;
   --text-accent: #0e7490;
+  --text-on-selected: #155e75;
   --text-link: #0e7490;
   --text-link-hover: #155e75;
 

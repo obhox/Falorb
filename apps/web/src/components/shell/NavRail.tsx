@@ -92,7 +92,7 @@ function NavRow({ item, active }: { item: NavItem; active: boolean }) {
         borderRadius: "var(--radius-3)",
         border: `1px solid ${active ? "rgba(125,211,252,.16)" : "transparent"}`,
         background: active ? "var(--surface-selected)" : "transparent",
-        color: active ? "var(--glacier-100)" : "var(--text-secondary)",
+        color: active ? "var(--text-on-selected)" : "var(--text-secondary)",
         fontSize: "var(--size-body-sm)",
         fontWeight: active ? "var(--wt-medium)" : "var(--wt-regular)",
         textDecoration: "none",

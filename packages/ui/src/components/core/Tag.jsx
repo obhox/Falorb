@@ -20,7 +20,7 @@ export function Tag({ children, onRemove, icon, active = false, onClick, style }
         borderRadius: "var(--radius-pill)",
         background: active ? "var(--surface-selected)" : hover && interactive ? "var(--control-bg-hover)" : "var(--control-bg)",
         border: `1px solid ${active ? "rgba(125,211,252,.28)" : "var(--control-border)"}`,
-        color: active ? "var(--glacier-200)" : "var(--text-body)",
+        color: active ? "var(--text-on-selected)" : "var(--text-body)",
         fontSize: "var(--size-label)",
         fontWeight: "var(--wt-medium)",
         lineHeight: 1,

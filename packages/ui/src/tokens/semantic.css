@@ -18,6 +18,7 @@
 --text-muted:var(--ink-400);
 --text-inverse:var(--ink-950);
 --text-accent:var(--glacier-400);
+--text-on-selected:var(--glacier-100);
 --text-link:var(--glacier-300);
 --text-link-hover:var(--glacier-200);
 

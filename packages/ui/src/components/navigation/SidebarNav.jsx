@@ -29,7 +29,7 @@ export function SidebarNav({ sections = [], value, onChange, footer, style }) {
                   height: 32, padding: "0 10px", borderRadius: "var(--radius-3)",
                   border: "1px solid " + (on ? "rgba(125,211,252,.16)" : "transparent"),
                   background: on ? "var(--surface-selected)" : "transparent",
-                  color: on ? "var(--glacier-100)" : "var(--text-secondary)",
+                  color: on ? "var(--text-on-selected)" : "var(--text-secondary)",
                   fontFamily: "var(--font-sans)", fontSize: "var(--size-body-sm)",
                   fontWeight: on ? "var(--wt-medium)" : "var(--wt-regular)",
                   cursor: "pointer", textAlign: "left",
